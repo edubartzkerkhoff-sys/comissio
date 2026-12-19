@@ -168,6 +168,7 @@ function OfferCard({
           <div className="mt-2 flex flex-wrap gap-2">
             <Badge tone={scoreTone(o.latest_score)}>{o.latest_score === null ? "Sem pontuação" : `${o.latest_score}/100`}</Badge>
             {stale ? <Badge tone="red">Preço mudou: avalie de novo</Badge> : null}
+            {o.flags.includes("manual_curation") ? <Badge tone="slate">Curadoria manual</Badge> : null}
             {o.verified_discount_pct === null ? <Badge tone="amber">Desconto não comprovado</Badge> : <Badge tone="green">Desconto comprovado</Badge>}
           </div>
         </div>

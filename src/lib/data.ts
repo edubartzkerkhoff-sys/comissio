@@ -352,8 +352,18 @@ export async function deleteProduct(id: string): Promise<void> {
   if (res.error) throw res.error;
 }
 
-/** Pontua o produto com o motor determinístico (no app) e grava o resultado pela função segura do banco. */
-export async function evaluateAndSubmit(productId: string): Promise<{ result: ScoreResult; offerId: string }> {
+/** Marca de uma oferta enviada à aprovação por decisão do usuário, mesmo abaixo da pontuação mínima. */
+export const MANUAL_CURATION_FLAG = "manual_curation";
+
+/**
+ * Avalia o produto e cria/atualiza a oferta. Com `manualCuration` o usuário assume a decisão: a oferta vai à
+ * aprovação mesmo abaixo da nota mínima (produto disponível). A nota e os sinais reais continuam gravados e o
+ * desconto continua só "comprovado" quando o histórico provar.
+ */
+export async function evaluateAndSubmit(
+  productId: string,
+  opts: { manualCuration?: boolean } = {},
+): Promise<{ result: ScoreResult; offerId: string }> {
   const sb = getSupabase();
   const product = check(await sb.from("products").select(PRODUCT_COLUMNS).eq("id", productId).single()) as Omit<
     Product,
@@ -394,11 +404,12 @@ export async function evaluateAndSubmit(productId: string): Promise<{ result: Sc
     p_score: result.score,
     p_band_key: result.bandKey,
     p_components: result.components,
-    p_flags: result.flags,
+    p_flags: opts.manualCuration ? [...result.flags, MANUAL_CURATION_FLAG] : result.flags,
     p_reference_price_cents: result.discount.referencePriceCents,
     p_verified_discount_pct: result.discount.verified ? result.discount.verifiedDiscountPct : null,
     p_commission_rate_pct: null,
-    p_config_version: "default",
+    p_config_version: opts.manualCuration ? "manual_curation" : "default",
+    ...(opts.manualCuration ? { p_min_score: 0 } : {}),
   });
   if (res.error) throw res.error;
   return { result, offerId: res.data as string };

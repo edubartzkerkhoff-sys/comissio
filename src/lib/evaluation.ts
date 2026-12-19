@@ -60,8 +60,12 @@ export const FLAG_LABELS: Record<ScoreFlag, string> = {
   missing_popularity: "Sem número de vendas informado",
 };
 
+const EXTRA_FLAG_LABELS: Record<string, string> = {
+  manual_curation: "Curadoria manual: você enviou à aprovação mesmo abaixo da nota mínima",
+};
+
 export function flagLabel(flag: string): string {
-  return (FLAG_LABELS as Record<string, string>)[flag] ?? flag;
+  return (FLAG_LABELS as Record<string, string>)[flag] ?? EXTRA_FLAG_LABELS[flag] ?? flag;
 }
 
 /** Quanto falta para o histórico poder comprovar um desconto (regras do motor). */

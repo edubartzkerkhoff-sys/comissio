@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
+import { BulkAdd } from "@/components/bulk-add";
+import { DailyPrices } from "@/components/daily-prices";
 import { ProductImport } from "@/components/product-import";
 import { Badge, Button, Card, EmptyState, ErrorBox, EvidenceMeter, Loading, PageHeader, inputClass } from "@/components/ui";
 import { evidenceFromStats } from "@/lib/today";
@@ -36,7 +38,23 @@ function ProductsPage() {
       {notice ? <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{notice}</div> : null}
       {actionError ? <div className="mb-4"><ErrorBox message={actionError} /></div> : null}
 
+      <DailyPrices
+        products={products.data ?? []}
+        onChanged={(msg) => {
+          setActionError(null);
+          setNotice(msg);
+          products.reload();
+        }}
+      />
+
       <div className="mb-4 flex flex-wrap items-start gap-2">
+        <BulkAdd
+          onDone={(msg) => {
+            setActionError(null);
+            setNotice(msg);
+            products.reload();
+          }}
+        />
         <ProductImport
           categories={categories.data ?? []}
           onDone={(msg) => {
@@ -260,6 +278,24 @@ function ProductCard({
     }
   }
 
+  async function sendAnyway() {
+    const ok = window.confirm(
+      "Enviar esta oferta à Central de aprovação mesmo abaixo da nota mínima?\n\n" +
+        "A decisão é sua: a nota e os avisos reais continuam registrados e o texto nunca vai dizer que há desconto sem o histórico comprovar.",
+    );
+    if (!ok) return;
+    setBusy(true);
+    try {
+      const { result: r } = await evaluateAndSubmit(p.id, { manualCuration: true });
+      setResult({ r, status: "enviada à Central de aprovação por curadoria manual" });
+      onChanged(`Oferta enviada à Central de aprovação por curadoria manual (nota ${r.score}/100).`);
+    } catch (e) {
+      onError(friendlyError(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function remove() {
     if (!window.confirm(`Remover “${p.title}” e todo o histórico de preços?`)) return;
     setBusy(true);
@@ -321,6 +357,12 @@ function ProductCard({
             <ul className="mt-2 list-disc pl-5 text-slate-600">
               {result.r.flags.map((fl) => <li key={fl}>{flagLabel(fl)}</li>)}
             </ul>
+          ) : null}
+          {result.r.score < 60 && p.available && !result.status.includes("curadoria") ? (
+            <div className="mt-3">
+              <Button variant="secondary" disabled={busy} onClick={sendAnyway}>Enviar à aprovação mesmo assim</Button>
+              <p className="mt-1 text-xs text-slate-500">Curadoria manual: você decide divulgar. O texto não vai alegar desconto que o histórico não provou.</p>
+            </div>
           ) : null}
         </div>
       ) : null}

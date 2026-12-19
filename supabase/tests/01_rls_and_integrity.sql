@@ -356,6 +356,16 @@ select t.expect_error('anon NÃO executa service_submit_offer_evaluation', 'anon
   $q$select public.service_submit_offer_evaluation('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', (select id from public.products where external_id = 'MLB900' and user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'), 50, 'x', '{}'::jsonb, '{}', null, null)$q$, '42501');
 select t.expect_int('função do usuário continua funcionando após a refatoração', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
   $q$select count(*) from (select public.register_price_observation('MANUAL-77', 'Teste refator', 5000)) s$q$, 1);
+select t.expect_int('curadoria manual: nota 38 abaixo do mínimo vira pending_approval com p_min_score = 0', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  $q$select count(*) from (select public.submit_offer_evaluation(p_product_id => (select id from public.products where external_id = 'MANUAL-77'), p_score => 38, p_band_key => 'weak', p_components => '{}'::jsonb, p_flags => array['manual_curation'], p_reference_price_cents => null, p_verified_discount_pct => null, p_min_score => 0)) s$q$, 1);
+select t.expect_int('oferta de curadoria manual guarda a nota real e o aviso', 'postgres', null,
+  $q$select count(*) from public.offers o join public.products p on p.id = o.product_id where p.external_id = 'MANUAL-77' and o.status = 'pending_approval' and o.latest_score = 38 and o.verified_discount_pct is null$q$, 1);
+select t.expect_int('sem curadoria manual, nota 38 não vai à aprovação (outro produto)', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  $q$select count(*) from (select public.register_price_observation('MANUAL-78', 'Outro', 4000)) s$q$, 1);
+select t.expect_int('nota 38 sem override fica só pontuada', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  $q$select count(*) from (select public.submit_offer_evaluation(p_product_id => (select id from public.products where external_id = 'MANUAL-78'), p_score => 38, p_band_key => 'weak', p_components => '{}'::jsonb, p_flags => '{}', p_reference_price_cents => null, p_verified_discount_pct => null)) s$q$, 1);
+select t.expect_int('MANUAL-78 ficou scored', 'postgres', null,
+  $q$select count(*) from public.offers o join public.products p on p.id = o.product_id where p.external_id = 'MANUAL-78' and o.status = 'scored'$q$, 1);
 
 do $$ begin raise notice '=== TODOS OS TESTES DE BANCO PASSARAM ==='; end $$;
 

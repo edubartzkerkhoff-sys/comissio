@@ -33,6 +33,9 @@ Legenda: **Implementado** = código existe · **Testado** = testes automatizados
 | Conector do Mercado Livre (token, itens em lote, busca, destaques, categorias; retentativas, Retry-After, 401 renova token, mensagens sem segredo) | ✅ | ✅ com respostas simuladas (conversão de preço, parsers, cliente) | ❌ | **Nunca falou com o Mercado Livre real**: formato das respostas segue a documentação pública; ajustar no primeiro teste com credenciais. |
 | Worker automático (cron 07:00 e 19:00 de Brasília): atualizar preços, descobrir candidatos por categoria, avaliar produtos com histórico suficiente; nunca altera oferta aprovada | ✅ | ✅ lógica com banco e API simulados; empacotamento (wrangler --dry-run) ok | ❌ | **Não implantado.** Depende do app do ML aprovado, da conta Cloudflare e dos segredos. Adaptador Supabase (`worker/src/supabase-db.ts`) não testado contra banco real. Guia: `docs/WORKER.md`. |
 | Captura rápida por favorito do navegador (`/captura`): lê título/preço/imagem da página aberta ao clicar e pede conferência | ✅ | ✅ geração do código e leitura dos parâmetros | ❌ | Não testado em páginas reais do ML (seletores de preço podem precisar de ajuste; a política de segurança de conteúdo da página pode bloquear favoritos). |
+| Cadastro em lote em Produtos (“Colar vários produtos”): linhas com link do anúncio + preço (+ título opcional); nada é buscado na internet, o preço vem do que o usuário cola; links sem código MLB (afiliado/encurtados) são recusados | ✅ | ✅ leitura das linhas | ❌ | Não testado com links reais do ML; título tirado do link pode vir sem acentos (a tela avisa para conferir). |
+| Curadoria manual (“Enviar à aprovação mesmo assim”): decisão explícita do usuário leva à aprovação uma oferta abaixo da nota 60 (produto disponível); nota real, avisos e marca “Curadoria manual” ficam gravados; o texto só cita desconto se o histórico provar | ✅ | ✅ regra no banco (96 checks) + rótulo + texto sem desconto | ❌ | Se o worker reavaliar o produto depois, a oferta pode voltar para “pontuada” (comportamento atual da função). |
+| Preços de hoje em Produtos: fila dos produtos sem registro há mais de 20 h, com “Registrar” e “Continua igual” | ✅ | ❌ sem teste automatizado de tela (conferido por captura com dados simulados) | ❌ | — |
 | Automação em Configurações (última rodada, falhas em texto simples) e verificação da migration 5 | ✅ | ✅ texto do resumo | ❌ | |
 | CI (GitHub Actions: typecheck, testes, build, testes SQL) | ✅ | ✅ | ✅ | Conferido via `gh run list` em 2026-12-19: as últimas 5 execuções em `main` terminaram com sucesso. |
 
@@ -42,9 +45,9 @@ Legenda: **Implementado** = código existe · **Testado** = testes automatizados
 - **Pendente:** repetir o spike com credenciais após a aprovação.
 
 ## Testes realizados
-- `npm test` → **128/128** (25 motor + 13 app + 26 avaliação/preço/ID + 16 CSV/importações/link + 6 texto/validador + 4 relatórios + 8 tarefas do dia + 5 aprovação + 19 conector/automação + 6 captura/status).
+- `npm test` → **138/138** (25 motor + 13 app + 26 avaliação/preço/ID + 16 CSV/importações/link + 6 texto/validador + 4 relatórios + 8 tarefas do dia + 5 aprovação + 19 conector/automação + 6 captura/status + 10 cadastro em lote/curadoria).
 - `npx tsc --noEmit` → sem erros · `npx vite build` → ok.
-- `npm run test:db` → **91/91** (migrations 1–5, RLS, fila de jobs, funções das migrations 3 e 4) em PostgreSQL 16 local com shim.
+- `npm run test:db` → **96/96** (migrations 1–5, RLS, fila de jobs, funções das migrations 3 e 4, curadoria manual) em PostgreSQL 16 local com shim.
 - Smoke test do servidor: `/login`, `/`, `/garimpo`, `/canais`, `/logo.png` respondem 200.
 
 ## Ainda NÃO existe
