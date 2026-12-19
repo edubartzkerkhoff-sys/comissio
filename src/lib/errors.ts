@@ -22,6 +22,11 @@ export function friendlyError(err: unknown): string {
       return "Tabela não encontrada: as migrations ainda não foram aplicadas neste banco.";
     case "42703":
       return "Coluna não encontrada: falta aplicar a migration 2 (20261219000002_affiliate_program_compliance.sql).";
+    case "42883":
+    case "PGRST202":
+      return "Função não encontrada: falta aplicar a migration 3 (20261219000003_manual_product_entry.sql) no Supabase.";
+    case "22023":
+      return message || "Valor inválido.";
     case "42501":
       return "Sem permissão para esta operação (política de segurança do banco).";
     case "23505":

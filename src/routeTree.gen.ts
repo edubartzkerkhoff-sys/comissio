@@ -17,6 +17,8 @@ import { Route as AppAprovacaoRouteImport } from './routes/_app/aprovacao'
 import { Route as AppCanaisRouteImport } from './routes/_app/canais'
 import { Route as AppConfiguracoesRouteImport } from './routes/_app/configuracoes'
 import { Route as AppGarimpoRouteImport } from './routes/_app/garimpo'
+import { Route as AppProdutosRouteImport } from './routes/_app/produtos'
+import { Route as AppPromocoesRouteImport } from './routes/_app/promocoes'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -57,6 +59,16 @@ const AppGarimpoRoute = AppGarimpoRouteImport.update({
   path: '/garimpo',
   getParentRoute: () => AppRoute,
 } as any)
+const AppProdutosRoute = AppProdutosRouteImport.update({
+  id: '/produtos',
+  path: '/produtos',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPromocoesRoute = AppPromocoesRouteImport.update({
+  id: '/promocoes',
+  path: '/promocoes',
+  getParentRoute: () => AppRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -66,6 +78,8 @@ export interface FileRoutesByFullPath {
   '/canais': typeof AppCanaisRoute
   '/configuracoes': typeof AppConfiguracoesRoute
   '/garimpo': typeof AppGarimpoRoute
+  '/produtos': typeof AppProdutosRoute
+  '/promocoes': typeof AppPromocoesRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
@@ -74,6 +88,8 @@ export interface FileRoutesByTo {
   '/canais': typeof AppCanaisRoute
   '/configuracoes': typeof AppConfiguracoesRoute
   '/garimpo': typeof AppGarimpoRoute
+  '/produtos': typeof AppProdutosRoute
+  '/promocoes': typeof AppPromocoesRoute
   '/': typeof AppIndexRoute
 }
 export interface FileRoutesById {
@@ -85,6 +101,8 @@ export interface FileRoutesById {
   '/_app/canais': typeof AppCanaisRoute
   '/_app/configuracoes': typeof AppConfiguracoesRoute
   '/_app/garimpo': typeof AppGarimpoRoute
+  '/_app/produtos': typeof AppProdutosRoute
+  '/_app/promocoes': typeof AppPromocoesRoute
   '/_app/': typeof AppIndexRoute
 }
 export interface FileRouteTypes {
@@ -97,6 +115,8 @@ export interface FileRouteTypes {
     | '/canais'
     | '/configuracoes'
     | '/garimpo'
+    | '/produtos'
+    | '/promocoes'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/login'
@@ -105,6 +125,8 @@ export interface FileRouteTypes {
     | '/canais'
     | '/configuracoes'
     | '/garimpo'
+    | '/produtos'
+    | '/promocoes'
     | '/'
   id:
     | '__root__'
@@ -115,6 +137,8 @@ export interface FileRouteTypes {
     | '/_app/canais'
     | '/_app/configuracoes'
     | '/_app/garimpo'
+    | '/_app/produtos'
+    | '/_app/promocoes'
     | '/_app/'
   fileRoutesById: FileRoutesById
 }
@@ -181,6 +205,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppGarimpoRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/produtos': {
+      id: '/_app/produtos'
+      path: '/produtos'
+      fullPath: '/produtos'
+      preLoaderRoute: typeof AppProdutosRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/promocoes': {
+      id: '/_app/promocoes'
+      path: '/promocoes'
+      fullPath: '/promocoes'
+      preLoaderRoute: typeof AppPromocoesRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
@@ -190,6 +228,8 @@ interface AppRouteChildren {
   AppCanaisRoute: typeof AppCanaisRoute
   AppConfiguracoesRoute: typeof AppConfiguracoesRoute
   AppGarimpoRoute: typeof AppGarimpoRoute
+  AppProdutosRoute: typeof AppProdutosRoute
+  AppPromocoesRoute: typeof AppPromocoesRoute
   AppIndexRoute: typeof AppIndexRoute
 }
 
@@ -199,6 +239,8 @@ const AppRouteChildren: AppRouteChildren = {
   AppCanaisRoute: AppCanaisRoute,
   AppConfiguracoesRoute: AppConfiguracoesRoute,
   AppGarimpoRoute: AppGarimpoRoute,
+  AppProdutosRoute: AppProdutosRoute,
+  AppPromocoesRoute: AppPromocoesRoute,
   AppIndexRoute: AppIndexRoute,
 }
 

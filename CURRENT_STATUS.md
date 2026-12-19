@@ -1,6 +1,6 @@
 # Comissio — Status atual
 
-**Data:** 2026-12-19 · **Etapa:** Fase 1 em andamento — app web (casca, login, categorias, canais) pronto; falta ligar o garimpo.
+**Data:** 2026-12-19 · **Etapa:** Fase 1 em andamento — app web com login, categorias, canais, **cadastro manual de produtos/preços, avaliação de ofertas** e Central de aprovação; falta ligar o garimpo automático.
 
 Legenda: **Implementado** = código existe · **Testado** = testes automatizados passam · **Validado** = conferido em condições reais · **Pendente**.
 
@@ -10,9 +10,12 @@ Legenda: **Implementado** = código existe · **Testado** = testes automatizados
 |---|:-:|:-:|:-:|---|
 | Motor de pontuação 0–100 (`src/lib/scoring`) | ✅ | ✅ | ❌ | 25 testes. Só dados sintéticos. |
 | Migration 1 (24 tabelas, RLS, FKs compostas, fila de jobs) | ✅ | ✅ | ✅ | Aplicada no Supabase real; verificação do usuário retornou 8/8 `true`. |
-| Migration 2 (canal público + mídia aprovada, status `rejected`, `clicks` diário) | ✅ | ✅ | ❌ | 46 verificações SQL passam. **Não confirmada no Supabase real**: usar *Configurações → Verificar migrations* no app. |
+| Migration 2 (canal público + mídia aprovada, status `rejected`, `clicks` diário) | ✅ | ✅ | ✅ | Verificação de Configurações no Supabase real: OK (print do usuário). |
+| Migration 3 (funções `register_price_observation` e `submit_offer_evaluation`, SECURITY DEFINER) | ✅ | ✅ | ❌ | 17 verificações SQL novas (63 no total). **Ainda não aplicada no Supabase real**: aplicar o arquivo e conferir em Configurações. |
+| Produtos: cadastro manual, novo preço (sempre com a data de agora, sem retroativo), avaliar oferta, remover | ✅ | ⚠️ funções puras (parser de preço, ID do ML, montagem do histórico) + SQL | ❌ | Telas nunca abertas por mim; dependem da migration 3 no banco real. |
+| Promoções: lista de ofertas com score, desconto comprovado e alertas | ✅ | ❌ | ❌ | |
 | App web: TanStack Start + React 19 + Tailwind, build para Cloudflare Workers | ✅ | ⚠️ | ❌ | `vite build` e `tsc` passam; servidor sobe e entrega todas as páginas (HTTP 200). **Interface nunca foi aberta em navegador por mim.** |
-| Login (Supabase Auth, e-mail e senha) e proteção das rotas | ✅ | ❌ | ❌ | Código pronto; sem teste automatizado de login. Nunca exercitado contra o Supabase real. |
+| Login (Supabase Auth, e-mail e senha) e proteção das rotas | ✅ | ❌ | ✅ | Usuário entrou no app real em 2026-12-19; tela Configurações mostrou migrations 1 e 2 como OK (print do usuário). Sem teste automatizado de login. |
 | Menu lateral com os 13 itens, responsivo (celular com botão Menu) | ✅ | ❌ | ❌ | Seções sem módulo mostram "Em desenvolvimento" com a fase prevista; sem botões de enfeite. |
 | Visão geral com dados reais do banco | ✅ | ❌ | ❌ | Contagens e somas reais; zeros enquanto não houver dados. |
 | Garimpo: categorias (adicionar, remover, prioridade, ativar; 12 iniciais) | ✅ | ⚠️ só funções puras | ❌ | Slug e lista inicial testados; telas não. |
@@ -28,18 +31,22 @@ Legenda: **Implementado** = código existe · **Testado** = testes automatizados
 - **Pendente:** repetir o spike com credenciais após a aprovação.
 
 ## Testes realizados
-- `npm test` → **38/38** (25 do motor + 13 de funções do app).
+- `npm test` → **64/64** (25 motor + 13 app + 26 avaliação/parser de preço/ID do ML).
 - `npx tsc --noEmit` → sem erros · `npx vite build` → ok.
-- `npm run test:db` → 46/46 (última execução, antes do app; o SQL não mudou depois).
+- `npm run test:db` → **63/63** (migrations 1–3, RLS, fila de jobs, funções da migration 3) em PostgreSQL 16 local com shim.
 - Smoke test do servidor: `/login`, `/`, `/garimpo`, `/canais`, `/logo.png` respondem 200.
 
 ## Ainda NÃO existe
 - Conectores (Mercado Livre, Telegram, CSV/manual), worker `tick`, agendamento, coleta de preços.
 - Motor de IA, publicação, lançamento de vendas/comissões/cliques, relatórios, painel de custos, rate limiting, alertas.
-- Cadastro manual de produtos (precisa de função de servidor com chave de serviço, porque `price_history` é só do backend).
 
 ## Mudanças de rumo (2026-12-19, regras do programa informadas pelo usuário)
 - Redirecionador de cliques descartado; link de afiliado manual, só após aprovação; scraping proibido; só canais públicos e aprovados; aviso de publicidade obrigatório. Detalhes em `docs/EXTERNAL_DEPENDENCIES.md`.
+
+## Limites conhecidos do cadastro manual
+- Pontuação calculada no app e gravada pela função do banco (a função valida dono, faixa 0–100 e produto, mas não recalcula o score). Aceitável para um sistema de um único usuário; no worker (Fase 2) o cálculo passa para o servidor.
+- Comissão sempre “desconhecida” até existir lançamento do painel do afiliado; por isso toda avaliação traz o alerta e perde parte da pontuação de comissão.
+- O histórico só cresce com observações reais registradas (sem data retroativa): comprovar desconto leva ≥ 14 dias.
 
 ## Problemas conhecidos / riscos
 1. **Fonte de preços indefinida** até o app ser aprovado e o spike com credenciais rodar. É o maior risco do projeto.
@@ -51,6 +58,6 @@ Legenda: **Implementado** = código existe · **Testado** = testes automatizados
 7. Dependências npm: 0 vulnerabilidades no `npm install` de 2026-12-19; sem auditoria contínua.
 
 ## Próxima tarefa
-1. Usuário: criar o `.env`, aplicar a migration 2 se ainda não aplicou, criar o usuário no Supabase e testar o login (`npm run dev`).
+1. Usuário: aplicar a migration 3 no SQL Editor do Supabase (`supabase/migrations/20261219000003_manual_product_entry.sql`) e conferir em Configurações → Verificar migrations.
 2. Usuário: aguardar aprovação do app no Mercado Livre e repetir o spike com credenciais.
 3. Claude: conforme o resultado do spike, construir o conector de catálogo e o job de coleta de preços (`tick`) — ou o modo curadoria manual.

@@ -239,6 +239,54 @@ update public.automation_jobs set locked_until = now() - interval '1 second' whe
 select t.expect_int('job que esgotou as tentativas não é reivindicado de novo', 'service_role', null,
   $q$select count(*) from public.claim_automation_job('worker-3', 60)$q$, 0);
 
+do $$ begin raise notice '--- Migration 3: entrada manual e avaliação de ofertas ---'; end $$;
+
+select t.expect_int('A registra produto manual via função', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  $q$select count(*) from (select public.register_price_observation('MANUAL-1', 'Notebook X', 250000, true, 'https://exemplo.com/x', null, null, null, 300000)) s$q$, 1);
+select t.expect_int('produto manual criado para A', 'postgres', null,
+  $q$select count(*) from public.products where user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' and external_id = 'MANUAL-1' and current_price_cents = 250000$q$, 1);
+select t.expect_int('observação de preço gravada com data atual (sem retroativo)', 'postgres', null,
+  $q$select count(*) from public.price_history h join public.products p on p.id = h.product_id
+     where p.external_id = 'MANUAL-1' and p.user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' and h.observed_at > now() - interval '1 minute'$q$, 1);
+select t.expect_int('segunda chamada atualiza o mesmo produto e soma observação', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  $q$select count(*) from (select public.register_price_observation('MANUAL-1', 'Notebook X', 240000)) s$q$, 1);
+select t.expect_int('continua 1 produto e agora 2 observações', 'postgres', null,
+  $q$select (select count(*) from public.products where user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' and external_id = 'MANUAL-1') * 10
+          + (select count(*) from public.price_history h join public.products p on p.id = h.product_id where p.external_id = 'MANUAL-1' and p.user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa')$q$, 12);
+select t.expect_error('preço zero na função é rejeitado', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  $q$select public.register_price_observation('MANUAL-2', 'Y', 0)$q$, '22023');
+select t.expect_error('título vazio na função é rejeitado', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  $q$select public.register_price_observation('MANUAL-3', '  ', 1000)$q$, '22023');
+select t.expect_error('anon não executa register_price_observation', 'anon', null,
+  $q$select public.register_price_observation('MANUAL-9', 'Z', 1000)$q$, '42501');
+select t.expect_int('B não enxerga produto manual do A', 'authenticated', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
+  $q$select count(*) from public.products where external_id = 'MANUAL-1'$q$, 0);
+
+select t.expect_int('avaliação 80 abre oferta pendente de aprovação', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  $q$select count(*) from (select public.submit_offer_evaluation(
+       (select id from public.products where external_id = 'MANUAL-1'), 80, 'good', '{}'::jsonb, array['commission_unknown'], 300000, 12.5)) s$q$, 1);
+select t.expect_int('oferta está pending_approval com score 80', 'postgres', null,
+  $q$select count(*) from public.offers o join public.products p on p.id = o.product_id
+     where p.external_id = 'MANUAL-1' and p.user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' and o.status = 'pending_approval' and o.latest_score = 80$q$, 1);
+select t.expect_int('reavaliar com 50 não duplica oferta e volta para scored', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  $q$select count(*) from (select public.submit_offer_evaluation(
+       (select id from public.products where external_id = 'MANUAL-1'), 50, 'low', '{}'::jsonb, '{}', null, null)) s$q$, 1);
+select t.expect_int('1 oferta aberta, status scored, 2 pontuações guardadas', 'postgres', null,
+  $q$select (select count(*) from public.offers o join public.products p on p.id = o.product_id where p.external_id = 'MANUAL-1' and p.user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' and o.status = 'scored') * 10
+          + (select count(*) from public.offer_scores s join public.offers o on o.id = s.offer_id join public.products p on p.id = o.product_id where p.external_id = 'MANUAL-1' and p.user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa')$q$, 12);
+select t.expect_error('score fora de 0..100 na função é rejeitado', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  $q$select public.submit_offer_evaluation((select id from public.products where external_id = 'MANUAL-1'), 101, 'x', '{}'::jsonb, '{}', null, null)$q$, '22023');
+select t.expect_error('A não avalia produto do B', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  $q$select public.submit_offer_evaluation('b2000000-0000-0000-0000-000000000001', 80, 'x', '{}'::jsonb, '{}', null, null)$q$, '42501');
+select t.expect_error('anon não executa submit_offer_evaluation', 'anon', null,
+  $q$select public.submit_offer_evaluation('b2000000-0000-0000-0000-000000000001', 80, 'x', '{}'::jsonb, '{}', null, null)$q$, '42501');
+
+update public.offers set status = 'approved' where product_id = (select id from public.products where external_id = 'MANUAL-1' and user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa');
+select t.expect_int('oferta aprovada mantém o status ao reavaliar', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  $q$select count(*) from (select public.submit_offer_evaluation((select id from public.products where external_id = 'MANUAL-1'), 90, 'great', '{}'::jsonb, '{}', null, null)) s$q$, 1);
+select t.expect_int('status segue approved após reavaliação', 'postgres', null,
+  $q$select count(*) from public.offers o join public.products p on p.id = o.product_id where p.external_id = 'MANUAL-1' and p.user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' and o.status = 'approved' and o.latest_score = 90$q$, 1);
+
 do $$ begin raise notice '=== TODOS OS TESTES DE BANCO PASSARAM ==='; end $$;
 
 rollback;

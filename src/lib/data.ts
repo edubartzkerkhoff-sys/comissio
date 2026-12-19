@@ -1,6 +1,8 @@
 import type { ChannelKind, PublishMode } from "./channels";
 import { DEFAULT_CATEGORIES } from "./default-categories";
 import { friendlyError } from "./errors";
+import { evaluateProduct, type HistoryRow } from "./evaluation";
+import type { ScoreResult } from "./scoring";
 import { getSupabase } from "./supabase";
 
 export interface Category {
@@ -28,6 +30,37 @@ export interface PendingOffer {
   verified_discount_pct: number | null;
   latest_score: number | null;
   created_at: string;
+  flags: string[];
+  product: { title: string; image_url: string | null; permalink: string | null } | null;
+}
+
+export interface Product {
+  id: string;
+  external_id: string;
+  title: string;
+  permalink: string | null;
+  image_url: string | null;
+  seller_name: string | null;
+  category_id: string | null;
+  current_price_cents: number | null;
+  available: boolean;
+  rating_average: number | null;
+  rating_count: number | null;
+  sold_count: number | null;
+  last_seen_at: string;
+  observations: number;
+  first_observed_at: string | null;
+}
+
+export interface OfferRow {
+  id: string;
+  status: string;
+  price_cents: number;
+  reference_price_cents: number | null;
+  verified_discount_pct: number | null;
+  latest_score: number | null;
+  updated_at: string;
+  flags: string[];
   product: { title: string; image_url: string | null; permalink: string | null } | null;
 }
 
@@ -130,39 +163,213 @@ export async function deleteChannel(id: string): Promise<void> {
 
 // ------------------------- Central de aprovação ---------------------------
 
-export async function listPendingOffers(): Promise<PendingOffer[]> {
-  const sb = getSupabase();
-  const offers = check(
-    await sb
-      .from("offers")
-      .select("id,product_id,price_cents,verified_discount_pct,latest_score,created_at")
-      .eq("status", "pending_approval")
-      .order("latest_score", { ascending: false, nullsFirst: false })
-      .limit(100),
-  ) as Array<{ id: string; product_id: string; price_cents: number; verified_discount_pct: number | null; latest_score: number | null; created_at: string }>;
+const OFFER_COLUMNS = "id,product_id,status,price_cents,reference_price_cents,verified_discount_pct,latest_score,created_at,updated_at";
 
+async function hydrateOffers(
+  offers: Array<{
+    id: string;
+    product_id: string;
+    status: string;
+    price_cents: number;
+    reference_price_cents: number | null;
+    verified_discount_pct: number | null;
+    latest_score: number | null;
+    created_at: string;
+    updated_at: string;
+  }>,
+): Promise<OfferRow[]> {
   if (offers.length === 0) return [];
-
-  const ids = [...new Set(offers.map((o) => o.product_id))];
-  const products = check(await sb.from("products").select("id,title,image_url,permalink").in("id", ids)) as Array<{
+  const sb = getSupabase();
+  const productIds = [...new Set(offers.map((o) => o.product_id))];
+  const products = check(await sb.from("products").select("id,title,image_url,permalink").in("id", productIds)) as Array<{
     id: string;
     title: string;
     image_url: string | null;
     permalink: string | null;
   }>;
   const byId = new Map(products.map((p) => [p.id, p]));
+  const scores = check(
+    await sb
+      .from("offer_scores")
+      .select("offer_id,flags,scored_at")
+      .in("offer_id", offers.map((o) => o.id))
+      .order("scored_at", { ascending: false }),
+  ) as Array<{ offer_id: string; flags: string[] }>;
+  const flagsByOffer = new Map<string, string[]>();
+  for (const sc of scores) if (!flagsByOffer.has(sc.offer_id)) flagsByOffer.set(sc.offer_id, sc.flags ?? []); // mais recente primeiro
 
   return offers.map((o) => {
     const p = byId.get(o.product_id);
     return {
       id: o.id,
+      status: o.status,
       price_cents: o.price_cents,
+      reference_price_cents: o.reference_price_cents,
       verified_discount_pct: o.verified_discount_pct,
       latest_score: o.latest_score,
-      created_at: o.created_at,
+      updated_at: o.updated_at,
+      flags: flagsByOffer.get(o.id) ?? [],
       product: p ? { title: p.title, image_url: p.image_url, permalink: p.permalink } : null,
     };
   });
+}
+
+export async function listPendingOffers(): Promise<PendingOffer[]> {
+  const offers = check(
+    await getSupabase()
+      .from("offers")
+      .select(OFFER_COLUMNS)
+      .eq("status", "pending_approval")
+      .order("latest_score", { ascending: false, nullsFirst: false })
+      .limit(100),
+  ) as Parameters<typeof hydrateOffers>[0];
+  const rows = await hydrateOffers(offers);
+  return rows.map((r) => ({
+    id: r.id,
+    price_cents: r.price_cents,
+    verified_discount_pct: r.verified_discount_pct,
+    latest_score: r.latest_score,
+    created_at: offers.find((o) => o.id === r.id)?.created_at ?? r.updated_at,
+    flags: r.flags,
+    product: r.product,
+  }));
+}
+
+/** Ofertas em qualquer etapa (exceto descartadas/expiradas), mais bem pontuadas primeiro. */
+export async function listOffers(): Promise<OfferRow[]> {
+  const offers = check(
+    await getSupabase()
+      .from("offers")
+      .select(OFFER_COLUMNS)
+      .not("status", "in", "(discarded,expired)")
+      .order("latest_score", { ascending: false, nullsFirst: false })
+      .limit(200),
+  ) as Parameters<typeof hydrateOffers>[0];
+  return hydrateOffers(offers);
+}
+
+// ------------------------------- Produtos ---------------------------------
+
+const PRODUCT_COLUMNS =
+  "id,external_id,title,permalink,image_url,seller_name,category_id,current_price_cents,available,rating_average,rating_count,sold_count,last_seen_at";
+
+export async function listProducts(): Promise<Product[]> {
+  const sb = getSupabase();
+  const rows = check(
+    await sb.from("products").select(PRODUCT_COLUMNS).order("last_seen_at", { ascending: false }).limit(200),
+  ) as Array<Omit<Product, "observations" | "first_observed_at">>;
+  if (rows.length === 0) return [];
+  const hist = check(
+    await sb
+      .from("price_history")
+      .select("product_id,observed_at")
+      .in("product_id", rows.map((r) => r.id))
+      .order("observed_at", { ascending: true })
+      .limit(20000),
+  ) as Array<{ product_id: string; observed_at: string }>;
+  const agg = new Map<string, { n: number; first: string }>();
+  for (const h of hist) {
+    const a = agg.get(h.product_id);
+    if (a) a.n += 1;
+    else agg.set(h.product_id, { n: 1, first: h.observed_at });
+  }
+  return rows.map((r) => ({
+    ...r,
+    observations: agg.get(r.id)?.n ?? 0,
+    first_observed_at: agg.get(r.id)?.first ?? null,
+  }));
+}
+
+export interface ObservationInput {
+  externalId: string;
+  title: string;
+  priceCents: number;
+  available: boolean;
+  permalink?: string | null;
+  imageUrl?: string | null;
+  sellerName?: string | null;
+  categoryId?: string | null;
+  listedOriginalPriceCents?: number | null;
+  ratingAverage?: number | null;
+  ratingCount?: number | null;
+  soldCount?: number | null;
+}
+
+/** Registra produto + UMA observação de preço feita agora (a data é sempre a do servidor). */
+export async function registerObservation(i: ObservationInput): Promise<string> {
+  const res = await getSupabase().rpc("register_price_observation", {
+    p_external_id: i.externalId,
+    p_title: i.title,
+    p_price_cents: i.priceCents,
+    p_available: i.available,
+    p_permalink: i.permalink ?? null,
+    p_image_url: i.imageUrl ?? null,
+    p_seller_name: i.sellerName ?? null,
+    p_category_id: i.categoryId ?? null,
+    p_listed_original_price_cents: i.listedOriginalPriceCents ?? null,
+    p_rating_average: i.ratingAverage ?? null,
+    p_rating_count: i.ratingCount ?? null,
+    p_sold_count: i.soldCount ?? null,
+  });
+  if (res.error) throw res.error;
+  return res.data as string;
+}
+
+export async function deleteProduct(id: string): Promise<void> {
+  const res = await getSupabase().from("products").delete().eq("id", id);
+  if (res.error) throw res.error;
+}
+
+/** Pontua o produto com o motor determinístico (no app) e grava o resultado pela função segura do banco. */
+export async function evaluateAndSubmit(productId: string): Promise<{ result: ScoreResult; offerId: string }> {
+  const sb = getSupabase();
+  const product = check(await sb.from("products").select(PRODUCT_COLUMNS).eq("id", productId).single()) as Omit<
+    Product,
+    "observations" | "first_observed_at"
+  >;
+  if (product.current_price_cents === null) throw new Error("Produto sem preço atual.");
+  const rows = check(
+    await sb
+      .from("price_history")
+      .select("price_cents,listed_original_price_cents,observed_at")
+      .eq("product_id", productId)
+      .order("observed_at", { ascending: false })
+      .limit(1000),
+  ) as HistoryRow[];
+  let priority: number | null = null;
+  if (product.category_id) {
+    const c = check(await sb.from("product_categories").select("priority").eq("id", product.category_id).single()) as {
+      priority: number;
+    };
+    priority = Number(c.priority);
+  }
+  const result = evaluateProduct(
+    {
+      currentPriceCents: product.current_price_cents,
+      available: product.available,
+      ratingAverage: product.rating_average === null ? null : Number(product.rating_average),
+      ratingCount: product.rating_count,
+      soldCount: product.sold_count,
+      imageUrl: product.image_url,
+      title: product.title,
+      hasCategory: product.category_id !== null,
+      categoryPriority: priority,
+    },
+    rows,
+  );
+  const res = await sb.rpc("submit_offer_evaluation", {
+    p_product_id: productId,
+    p_score: result.score,
+    p_band_key: result.bandKey,
+    p_components: result.components,
+    p_flags: result.flags,
+    p_reference_price_cents: result.discount.referencePriceCents,
+    p_verified_discount_pct: result.discount.verified ? result.discount.verifiedDiscountPct : null,
+    p_commission_rate_pct: null,
+    p_config_version: "default",
+  });
+  if (res.error) throw res.error;
+  return { result, offerId: res.data as string };
 }
 
 export async function setOfferStatus(id: string, status: "approved" | "rejected" | "discarded"): Promise<void> {
@@ -190,6 +397,7 @@ export async function checkDatabase(): Promise<DbCheck[]> {
     { label: "Migration 1 · comissões", run: () => sb.from("commissions").select("id").limit(1) },
     { label: "Migration 2 · canais públicos/aprovados", run: () => sb.from("channels").select("is_public,media_approved_at").limit(1) },
     { label: "Migration 2 · cliques diários", run: () => sb.from("clicks").select("stat_date,click_count").limit(1) },
+    { label: "Migration 3 · cadastro manual e avaliação", run: () => sb.rpc("ensure_manual_source") },
   ];
   const out: DbCheck[] = [];
   for (const p of probes) {

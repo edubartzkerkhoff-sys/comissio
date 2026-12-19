@@ -7,18 +7,6 @@ export interface SectionInfo {
 }
 
 export const SECTIONS: Record<string, SectionInfo> = {
-  produtos: {
-    title: "Produtos",
-    phase: "Fase 1",
-    description: "Catálogo de produtos acompanhados, com histórico de preços e disponibilidade.",
-    upcoming: ["Lista de produtos por categoria", "Gráfico do histórico de preços", "Produtos indisponíveis ou sem link"],
-  },
-  promocoes: {
-    title: "Promoções",
-    phase: "Fase 2",
-    description: "Descontos comprovados pelo histórico de preços, separados do preço 'de' informado pela página.",
-    upcoming: ["Ofertas com desconto verificado", "Proximidade da mínima histórica", "Promoções encerradas"],
-  },
   links: {
     title: "Links de afiliados",
     phase: "Fase 2",

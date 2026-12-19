@@ -69,3 +69,9 @@ Regras de configuração: deve existir faixa com mínimo 0; mínimos não podem 
 - O validador compara valores monetários e percentuais do texto com os dados da oferta; divergência ⇒ geração rejeitada (`rejected_by_validator`).
 - Cálculos e decisões financeiras não passam pela IA.
 - Respeitar limite mensal de custo; reaproveitar saídas em cache.
+
+
+## Entrada manual de preços (migration 3)
+- Toda observação de preço é gravada com a data do servidor (`now()`); não existe data retroativa. Isso impede fabricar histórico para forjar um desconto.
+- O preço “de” digitado é apenas informativo; o desconto só é comprovado pelas observações do próprio sistema (regras de `src/lib/scoring`).
+- Ofertas só vão à Central de aprovação com produto disponível e pontuação ≥ 60; aprovar continua sendo decisão manual.

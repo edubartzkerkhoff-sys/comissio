@@ -17,6 +17,7 @@ Regra de avanço: uma fase só é "concluída" quando houver código, testes pas
 - [x] Criar app TanStack Start (React 19) + login Supabase + layout do painel
 - **Spike da API pública de catálogo do ML** (`scripts/spike-ml-api.mjs`, rodado por você): confirmar se busca/itens/preços podem ser consultados oficialmente. Resultado decide entre descoberta automática e modo curadoria manual
 - [x] Cadastro de canais com marcação "público" e "mídia aprovada"
+- [x] Cadastro manual de produtos + observações de preço + avaliação de ofertas (migration 3; telas Produtos e Promoções)
 - Interface `SourceConnector`; conectores: ML API (se viável), CSV/manual
 - [x] CRUD de categorias (adicionar/remover/priorizar)
 - Worker `tick` + job `refresh_prices` gravando `price_history` (**iniciar coleta cedo**: o histórico leva semanas para ficar útil)

@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { Badge, Button, Card, EmptyState, ErrorBox, Loading, PageHeader } from "@/components/ui";
 import { listPendingOffers, setOfferStatus, type PendingOffer } from "@/lib/data";
+import { flagLabel } from "@/lib/evaluation";
 import { friendlyError } from "@/lib/errors";
 import { formatBRL } from "@/lib/money";
 import { useAsync } from "@/lib/use-async";
@@ -46,7 +47,7 @@ function ApprovalPage() {
 
       {data && data.length === 0 ? (
         <EmptyState title="Nenhuma oferta aguardando aprovação">
-          As ofertas aparecerão aqui quando o garimpo estiver conectado e as ofertas forem pontuadas (Fases 1 e 2).
+          Cadastre produtos em “Produtos” e use “Avaliar oferta”: as que atingirem a pontuação mínima (60) aparecem aqui. O garimpo automático ainda não está conectado.
         </EmptyState>
       ) : null}
 
@@ -65,6 +66,7 @@ function ApprovalPage() {
                   {formatBRL(o.price_cents)}
                   {o.verified_discount_pct !== null ? ` · desconto comprovado de ${o.verified_discount_pct}%` : " · sem desconto comprovado"}
                 </p>
+                {o.flags.length ? <p className="mt-1 text-xs text-slate-500">{o.flags.map(flagLabel).join(" · ")}</p> : null}
                 <div className="mt-2">
                   <Badge tone={scoreTone(o.latest_score)}>
                     {o.latest_score === null ? "Sem pontuação" : `Pontuação ${o.latest_score}/100`}
