@@ -11,7 +11,7 @@ Legenda: **Implementado** = código existe · **Testado** = testes automatizados
 | Motor de pontuação 0–100 (`src/lib/scoring`) | ✅ | ✅ | ❌ | 25 testes. Só dados sintéticos. |
 | Migration 1 (24 tabelas, RLS, FKs compostas, fila de jobs) | ✅ | ✅ | ✅ | Aplicada no Supabase real; verificação do usuário retornou 8/8 `true`. |
 | Migration 2 (canal público + mídia aprovada, status `rejected`, `clicks` diário) | ✅ | ✅ | ✅ | Verificação de Configurações no Supabase real: OK (print do usuário). |
-| Migration 3 (funções `register_price_observation` e `submit_offer_evaluation`, SECURITY DEFINER) | ✅ | ✅ | ⚠️ existência confirmada | 17 verificações SQL novas (63 no total). **Ainda não aplicada no Supabase real**: aplicar o arquivo e conferir em Configurações. |
+| Migration 3 (funções `register_price_observation` e `submit_offer_evaluation`, SECURITY DEFINER) | ✅ | ✅ | ⚠️ existência confirmada | 17 verificações SQL novas. Aplicada pelo usuário; existência da função confirmada em Configurações (9/9 OK); fluxo completo ainda não exercitado. |
 | Produtos: cadastro manual, novo preço (sempre com a data de agora, sem retroativo), avaliar oferta, remover | ✅ | ⚠️ funções puras (parser de preço, ID do ML, montagem do histórico) + SQL | ❌ | Telas nunca abertas por mim; dependem da migration 3 no banco real. |
 | Promoções: lista de ofertas com score, desconto comprovado e alertas | ✅ | ❌ | ❌ | |
 | Migration 4 (`import_sales` idempotente + trava de observações repetidas < 6 h) | ✅ | ✅ | ❌ | 14 verificações SQL novas (77 no total). Existência da função confirmada em Configurações (9/9 OK, print do usuário); fluxo completo ainda não exercitado. |
