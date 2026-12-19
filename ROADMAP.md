@@ -15,7 +15,8 @@ Regra de avanço: uma fase só é "concluída" quando houver código, testes pas
 
 ### Fase 1 — App, autenticação e coleta de dados
 - Criar app TanStack Start (React 19) + login Supabase + layout do painel
-- **Spike com conta real do Mercado Livre:** confirmar o que a API oficial permite (busca/itens), geração de link e relatórios
+- **Spike da API pública de catálogo do ML** (`scripts/spike-ml-api.mjs`, rodado por você): confirmar se busca/itens/preços podem ser consultados oficialmente. Resultado decide entre descoberta automática e modo curadoria manual
+- Cadastro de canais com marcação "público" e "mídia aprovada"
 - Interface `SourceConnector`; conectores: ML API (se viável), CSV/manual
 - CRUD de categorias (adicionar/remover/priorizar)
 - Worker `tick` + job `refresh_prices` gravando `price_history` (**iniciar coleta cedo**: o histórico leva semanas para ficar útil)
@@ -24,7 +25,7 @@ Regra de avanço: uma fase só é "concluída" quando houver código, testes pas
 ### Fase 2 — Ofertas, aprovação e links
 - Job `score_offers` usando o motor; tela Produtos/Promoções
 - Central de Aprovação (aprovar/rejeitar/editar/lote)
-- Fila de "produtos sem link" + importação assistida de link de afiliado + validação
+- Fila de "ofertas aprovadas sem link": tela que mostra a URL do produto, você gera o link no gerador do ML e cola de volta; validação de formato (o link nunca é alterado)
 **Conclusão:** ofertas pontuadas, aprovadas por você e com link de afiliado válido.
 
 ### Fase 3 — IA para textos
@@ -36,11 +37,11 @@ Regra de avanço: uma fase só é "concluída" quando houver código, testes pas
 ### Fase 4 — Publicação
 - Conector Telegram (Bot API), fila, agenda, limites, dedupe, reprocessamento
 - Fluxo assistido (copiar/abrir) para WhatsApp/Instagram/Facebook
-- Redirecionador de cliques (Worker) sem alterar o link de afiliado
-**Conclusão:** ofertas aprovadas publicadas no Telegram sem duplicidade; cliques registrados.
+- Aviso de publicidade/afiliado obrigatório no texto (validador); bloqueio de canal não aprovado/privado
+**Conclusão:** ofertas aprovadas publicadas em canal público aprovado, sem duplicidade e com aviso de publicidade. *(Redirecionador de cliques descartado: viola regras do programa.)*
 
 ### Fase 5 — Financeiro e painel
-- Importação de CSV oficial, conciliação com produtos/links/publicações
+- Entrada manual (e CSV, se o painel oferecer) de vendas, comissões e cliques; conciliação com produtos/links/publicações; acompanhamento dos status até 60 dias
 - KPIs reais (estimado × confirmado separados), relatórios por produto/categoria/canal
 **Conclusão:** primeira comissão real conciliada e exibida no painel.
 

@@ -27,11 +27,14 @@ Comissio é totalmente separado do OrbiRumo: projeto Supabase novo, chaves novas
 4. **Comissão estimada ≠ comissão confirmada.** Estimativa vive em `offers`; receita real só em `commissions`, originada de relatório/API oficial.
 5. **Clique ≠ venda; venda estimada ≠ comissão recebida.**
 6. **Nunca fabricar links de afiliado** nem alterar parâmetros de rastreamento. Links vêm de mecanismo oficial ou de importação manual.
-7. **Sem scraping frágil, sem contornar login/CAPTCHA/bloqueios.** Fontes: API oficial, feeds autorizados, CSV, entrada manual.
+7. **Sem scraping, sem contornar login/CAPTCHA/bloqueios** (e, segundo os termos do programa informados, scraping automatizado do site é proibido). Fontes: API oficial, feeds autorizados, CSV, entrada manual.
 8. **Sem spam:** nada de disparo indiscriminado, mensagens não solicitadas ou burla de limites de plataforma. Canais sem API oficial usam fluxo **assistido**.
 9. **A IA não inventa** preço, desconto, característica, avaliação, estoque ou garantia. Todo número no texto é validado contra os dados da oferta.
 10. **Segredos só no backend**, criptografados; o cliente nem consegue ler as colunas de credenciais.
 11. **Isolamento por usuário no banco** (RLS + FKs compostas), mesmo sendo hoje um sistema de usuário único.
+12. **Só se divulga em canais cadastrados e aprovados no programa, e públicos.** O banco bloqueia agendar/publicar em canal sem `media_approved_at` ou não público.
+13. **Links de afiliado são intocáveis:** sem encurtar, redirecionar ou modificar. Sem redirecionador de cliques.
+14. **Toda divulgação identifica que é publicidade/link de afiliado.**
 
 ## Decisões importantes
 - **Pontuação 0–100 com pesos e faixas configuráveis** (`src/lib/scoring`). Sem histórico suficiente, o componente de desconto vale 0 e a oferta recebe a flag `discount_unverified`.
@@ -39,10 +42,12 @@ Comissio é totalmente separado do OrbiRumo: projeto Supabase novo, chaves novas
 - **Credenciais por privilégio de coluna** (`affiliate_accounts`, `channels`): `authenticated` não lê nem grava `encrypted_credentials`.
 - **Fila no Postgres** em vez de serviço externo: custo zero e consistência transacional; migrar para fila dedicada só se houver necessidade comprovada.
 - **WhatsApp, Instagram e Facebook entram como canais assistidos** até que se confirme viabilidade de API oficial para o caso de uso (ver `docs/EXTERNAL_DEPENDENCIES.md`). **Telegram** (Bot API) é o primeiro canal automático.
-- **Cliques** só são mensuráveis se o tráfego passar por um redirecionador nosso (Worker em `/r/:id`) que encaminha ao link de afiliado **sem alterá-lo**. Previsto na Fase 4.
+- **Cliques** vêm do painel do afiliado (entrada manual, agregados por dia em `clicks`). O redirecionador próprio foi **descartado** em 2026-12-19 por risco de violar as regras do programa (redirecionamento/encurtamento).
+- **Link só após aprovação:** como não há API de links, o link é gerado manualmente no gerador do ML; por isso só se gera link para ofertas já aprovadas.
 
 ## Pontos críticos levantados (crítica ao escopo original)
 1. **Partida a frio do histórico:** com o mínimo de 14 dias de observações, quase nada será "desconto comprovado" nas duas primeiras semanas. A coleta de preços precisa começar o quanto antes (Fase 1). O mínimo é configurável, mas reduzi-lo enfraquece a garantia.
-2. **Premissas sobre o Mercado Livre não verificadas** (API de busca, geração de link, relatórios). Ver `docs/EXTERNAL_DEPENDENCIES.md`. A Fase 1 começa com um *spike* para confirmar com a conta real.
+2. **Regras do programa informadas pelo usuário, ainda não conferidas no texto oficial dos Termos.** Não há API de afiliados (links e comissões são manuais) e scraping é proibido. Resta confirmar se a **API pública de catálogo** serve para descoberta e preços (`scripts/spike-ml-api.mjs`). Ver `docs/EXTERNAL_DEPENDENCIES.md`.
 3. **"24/7 com mínima intervenção" × conformidade:** o desenho prioriza durabilidade e sustentabilidade da conta de afiliado (aprovação humana no início) em vez de volume.
 4. **Escopo grande:** o MVP foi cortado (ver `ROADMAP.md`) para chegar a *primeira comissão real* o mais cedo possível.
+5. **"24/7 sem intervenção" não é viável como foi imaginado:** a geração de link e o registro de resultados são manuais. O Comissio será um **assistente de curadoria**: automatiza descoberta (se a API permitir), pontuação, textos e fila; o humano aprova, gera o link e confere resultados. Se o spike mostrar que não há fonte permitida de preços, o sistema funciona em modo curadoria manual (você informa os produtos; ele pontua, escreve e organiza).

@@ -44,7 +44,10 @@ Regras de configuração: deve existir faixa com mínimo 0; mínimos não podem 
 - `offers.commission_rate_pct` / `estimated_commission_cents` são **estimativas** e sempre rotuladas assim na interface.
 - **Comissão real** = somente linhas de `commissions`, vindas de relatório oficial (CSV/API) e ligadas a uma `sale`.
 - Taxas por categoria **não são embutidas no código**: devem ser cadastradas/conferidas pelo usuário a partir da tabela oficial vigente (`system_settings`, chave `commission.rates_by_category`).
-- Estados: venda `pending/confirmed/cancelled/returned`; comissão `pending/approved/paid/cancelled`.
+- Estados: venda `pending/confirmed/rejected/cancelled/returned`; comissão `pending/approved/paid/rejected/cancelled`.
+- Mapeamento do painel do ML: Em revisão = `pending` · Aprovada = `confirmed`/`approved` · Recusada = `rejected` · Cancelada = `cancelled`. A validação pode levar até 60 dias.
+- Atribuição: a compra precisa ocorrer em até 24 h após o clique. Compra pelos próprios links não gera comissão.
+- Cliques: agregados diários do painel (`clicks`), nunca contados como vendas.
 - Importação idempotente: mesmo arquivo (hash) ou mesmo pedido (`external_order_id`) não duplica.
 - KPIs nunca somam estimado com confirmado.
 
@@ -53,6 +56,11 @@ Regras de configuração: deve existir faixa com mínimo 0; mínimos não podem 
 - **Dedupe:** a mesma oferta não pode estar agendada/publicada duas vezes no mesmo canal (índice único no banco).
 - **Limites por canal:** máximo diário, intervalo mínimo, janela de horário (padrão 08h–22h, fuso de São Paulo), pausa/retomada.
 - Canais sem API oficial adequada (WhatsApp, Instagram, Facebook no início) operam em modo **assistido**.
+- **Somente canais públicos e com mídia aprovada** no programa: o banco recusa agendar/publicar fora disso (grupo privado/fechado, mensagem individual e lista de transmissão não são elegíveis).
+- **Aviso de publicidade:** todo texto publicado indica que é publicidade/link de afiliado.
+- **Link intocável:** sem encurtador, sem redirecionamento, sem alterar parâmetros.
+- **Sem scraping** do site do Mercado Livre; sem bots simulando cliques/compradores.
+- (Regras do programa informadas pelo usuário; conferir nos Termos oficiais.)
 - **Proibido:** disparo em massa/indiscriminado, mensagens não solicitadas, identidades falsas, burla de limites de plataforma.
 - Links publicados são **exatamente** os de afiliado obtidos por via oficial/importação; nunca editados.
 

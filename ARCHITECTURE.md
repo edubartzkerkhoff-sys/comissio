@@ -8,7 +8,7 @@
 │  - Server functions (usa JWT do         CRON_SHARED_SECRET        │
 │    usuário; nunca service_role)         - claim_automation_job()  │
 │                                         - executa handlers        │
-│  Worker redirecionador /r/:id (Fase 4)                            │
+│  (sem redirecionador: links de afiliado nunca são alterados)      │
 └──────────────┬──────────────────────────────┬────────────────────┘
                │ JWT do usuário (RLS)          │ service_role (só backend)
                ▼                               ▼
@@ -36,11 +36,11 @@
 ## Fluxo de dados principal
 1. **Descoberta:** job `discover_products` → conector da fonte → upsert em `products` + linha em `price_history` (uma observação por coleta).
 2. **Avaliação:** job `score_offers` → `scoreOffer()` com histórico → grava `offer_scores` (componentes e flags auditáveis) e atualiza `offers.latest_score`.
-3. **Monetização:** produto sem link ativo → fila "links pendentes" → link obtido por integração oficial ou importado manualmente → `affiliate_links` (`origin` registra qual).
+3. **Monetização (após aprovação):** oferta aprovada sem link ativo → fila "links pendentes" → o usuário gera o link no gerador/barra de afiliados do ML (não há API) e cola no sistema → `affiliate_links` (`origin = 'manual_import'`). O link é guardado e publicado exatamente como veio.
 4. **Texto:** job `generate_copy` → IA → validador (números do texto == dados da oferta) → `ai_generations` (cacheado por `prompt_hash`).
 5. **Aprovação:** Central de Aprovação (`offers.status`: `pending_approval` → `approved`/`rejected`).
 6. **Publicação:** `publications` + `publication_queue` → conector do canal; limites por canal (`channel_settings`); índice único impede duplicar oferta no canal.
-7. **Resultados:** relatório oficial (CSV/API) → `import_batches` (hash impede reimportar o mesmo arquivo) → `sales` (idempotente por `external_order_id`) → `commissions`.
+7. **Resultados:** números do painel do afiliado (entrada manual; CSV só se existir) → `import_batches` (hash impede reimportar o mesmo arquivo) → `sales` (idempotente por `external_order_id`) → `commissions`; cliques diários em `clicks`. Status do painel: Em revisão/Aprovada/Recusada/Cancelada (validação até 60 dias).
 
 ## Fila de jobs e resiliência
 - `claim_automation_job(worker, lock_seconds)` reivindica atomicamente (`FOR UPDATE SKIP LOCKED`): dois workers nunca pegam o mesmo job.
@@ -53,12 +53,13 @@
 1. **RLS** em todas as tabelas; teste estrutural falha se alguma tabela nova ficar sem RLS.
 2. **FKs compostas** (`user_id`, `id`): isolamento também na integridade referencial.
 3. **Privilégios por coluna** em tabelas com credenciais; `anon` sem acesso algum.
-4. Tabelas operacionais (`automation_*`, `publication_queue/logs`, `price_history`, `offer_scores`, `clicks`, `ai_generations`, `audit_logs`) são **somente leitura** para o cliente.
+4. Tabelas operacionais (`automation_*`, `publication_queue/logs`, `price_history`, `offer_scores`, `ai_generations`, `audit_logs`) são **somente leitura** para o cliente.
 5. `claim_automation_job` executável apenas por `service_role`.
 6. Chave `service_role` nunca no frontend (sem prefixo `VITE_`).
+7. **Trigger de conformidade** (`enforce_channel_compliance`): publicação só pode ir a `scheduled/publishing/published` se o canal for público e tiver `media_approved_at`. Vale também para fluxos assistidos.
 
 ## Modelo de dados
-Ver `supabase/migrations/20261219000001_initial_schema.sql`. Das 22 entidades pedidas, `users` é a tabela `auth.users` do Supabase e as outras 21 são tabelas em `public`. Foram acrescentadas `channel_categories`, `import_batches` e `audit_logs` (necessárias para N:N canal↔categoria, idempotência de importação e auditoria), totalizando 24 tabelas em `public`, todas com RLS.
+Ver `supabase/migrations/20261219000001_initial_schema.sql` e `20261219000002_affiliate_program_compliance.sql` (canais aprovados/públicos, status `rejected`, `clicks` como agregado diário vindo do painel). Das 22 entidades pedidas, `users` é a tabela `auth.users` do Supabase e as outras 21 são tabelas em `public`. Foram acrescentadas `channel_categories`, `import_batches` e `audit_logs` (necessárias para N:N canal↔categoria, idempotência de importação e auditoria), totalizando 24 tabelas em `public`, todas com RLS.
 
 ## Estrutura de pastas
 ```

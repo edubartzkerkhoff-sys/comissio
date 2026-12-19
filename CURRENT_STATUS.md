@@ -1,45 +1,49 @@
 # Comissio — Status atual
 
-**Data:** 2026-12-19 · **Etapa:** Fase 0 — Fundação (núcleo concluído; itens de publicação/CI pendentes)
+**Data:** 2026-12-19 · **Etapa:** Fase 0 — Fundação (concluída no núcleo) → próxima: spike da API do ML + app web (Fase 1)
 
-Legenda: **Implementado** = código existe · **Testado** = testes automatizados passam · **Validado** = fluxo conferido em condições reais · **Pendente**.
+Legenda: **Implementado** = código existe · **Testado** = testes automatizados passam · **Validado** = conferido em condições reais · **Pendente**.
 
 ## Funcionalidades
 
 | Item | Implementado | Testado | Validado | Evidência / observação |
 |---|:-:|:-:|:-:|---|
-| Motor de pontuação 0–100 (`src/lib/scoring`) | ✅ | ✅ | ❌ | 25 testes Vitest passando + `tsc` sem erros. Só dados sintéticos; nunca rodou com dados reais do ML. |
-| Verificação de desconto por histórico | ✅ | ✅ | ❌ | Idem. Cobre histórico insuficiente, janela de dias, preço "de" inflado, lookback. |
-| Faixas e pesos configuráveis + validação | ✅ | ✅ | ❌ | Testes de configuração inválida. Ainda não ligado a `system_settings`. |
-| Migration inicial (24 tabelas, RLS, FKs compostas, privilégios) | ✅ | ✅ | ⚠️ parcial | 36 verificações SQL passando em PostgreSQL 16.15 com **shim** de Supabase. **Não aplicada em um projeto Supabase real.** |
-| Isolamento entre usuários (RLS) | ✅ | ✅ | ⚠️ parcial | Testado com papéis `authenticated`/`anon`/`service_role`; faltam testes via API real do Supabase. |
-| Credenciais ilegíveis ao cliente | ✅ | ✅ | ⚠️ parcial | Privilégios por coluna; mesma ressalva do shim. |
-| Fila de jobs (claim atômico, recuperação após queda, limite de tentativas) | ✅ | ✅ | ❌ | Testado em SQL (2 "workers", lock expirado, tentativas esgotadas). Nenhum worker real ainda. |
-| Prevenção de duplicidade (publicação, oferta aberta, pedido, arquivo) | ✅ | ✅ | ❌ | Índices/constraints únicas testados. |
-| Documentação base | ✅ | — | — | Este conjunto de arquivos. |
+| Motor de pontuação 0–100 (`src/lib/scoring`) | ✅ | ✅ | ❌ | 25 testes Vitest + `tsc` sem erros. Só dados sintéticos. |
+| Verificação de desconto por histórico | ✅ | ✅ | ❌ | Idem. Depende de haver fonte permitida de preços (ver riscos). |
+| Migration 1 (24 tabelas, RLS, FKs compostas, privilégios, fila de jobs) | ✅ | ✅ | ✅ parcial | Aplicada no Supabase real (`comissio-dev`) pelo usuário; consulta de verificação retornou **8/8 `true`** (24 tabelas, RLS em todas, `anon` sem acesso, credenciais ocultas, `claim_automation_job` bloqueada para clientes). |
+| Migration 2 (conformidade com o programa) | ✅ | ✅ | ❌ | **Ainda NÃO aplicada no Supabase real.** Canal só publica se público + mídia aprovada; status `rejected`; `clicks` agregado por dia sem redirecionador. |
+| Isolamento entre usuários (RLS) | ✅ | ✅ | ⚠️ parcial | Testado em PostgreSQL 16 com shim; a estrutura foi conferida no Supabase real, mas o isolamento via login real ainda não. |
+| Fila de jobs (claim atômico, recuperação, limite de tentativas) | ✅ | ✅ | ❌ | Testado em SQL; sem worker real ainda. |
+| Prevenção de duplicidade | ✅ | ✅ | ❌ | Constraints/índices únicos testados. |
+| Script de spike da API do ML (`scripts/spike-ml-api.mjs`) | ✅ | ⚠️ só sintaxe | ❌ | **Não executado**: o ambiente do Claude não alcança o ML. Precisa ser rodado pelo usuário. |
+| CI (GitHub Actions) | ✅ | ❌ | ❌ | Workflow publicado; resultado na aba Actions **ainda não conferido**. |
 
 ## Testes realizados
-- `npm test` → 25/25 (Vitest).
-- `npx tsc --noEmit` → sem erros.
-- `npm run test:db` → 36/36 na última execução (3 execuções em bancos descartáveis, sempre sem falhas; as duas primeiras tinham 34 verificações, as 2 guardas estruturais foram adicionadas depois).
-- Uma falha ocorreu durante o desenvolvimento (teste com histórico de 7 dias, abaixo do mínimo de 14): era erro do **teste**, corrigido; o motor estava correto ao recusar.
+- `npm test` → 25/25 (Vitest) · `npx tsc --noEmit` → sem erros.
+- `npm run test:db` → **46/46** (migrations 1+2 em banco descartável).
+- Durante o desenvolvimento houve dois erros **de teste** (não do código), ambos corrigidos: histórico de 7 dias abaixo do mínimo de 14; e um `UPDATE` na mesma instrução do `INSERT` que não enxergava a linha nova.
 
 ## Ainda NÃO existe (pendente)
-- Aplicativo web (TanStack Start), login, painel, Central de Aprovação.
-- Qualquer conector (Mercado Livre, CSV, Telegram), worker `tick`, agendamento.
-- Motor de IA, publicação, redirecionador de cliques, importação financeira, relatórios.
-- RLS testada contra Supabase real (projeto `comissio-dev` criado; migration ainda não aplicada); resultado do CI no GitHub ainda não conferido.
-- Painel de custos, rate limiting, alertas.
+- App web (TanStack Start), login, painel, Central de Aprovação.
+- Conectores (ML, CSV/manual, Telegram), worker `tick`, agendamento.
+- Motor de IA, publicação, importação/entrada de resultados, relatórios, painel de custos, rate limiting, alertas.
+
+## Mudanças de rumo (2026-12-19, regras do programa informadas pelo usuário)
+- **Redirecionador de cliques descartado** (redirecionar/encurtar é proibido). Cliques = entrada manual do painel.
+- **Link de afiliado 100% manual** (sem API); gerado só para ofertas aprovadas.
+- **Scraping proibido:** preços só de fonte permitida. Se não houver, modo curadoria manual.
+- **Só canais públicos e aprovados como mídia**; aviso de publicidade obrigatório.
 
 ## Problemas conhecidos / riscos
-1. **Capacidades do Mercado Livre não verificadas** (as páginas oficiais recusaram leitura). Ver `docs/EXTERNAL_DEPENDENCIES.md`.
-2. **Partida a frio:** sem ≥ 14 dias de histórico não há desconto comprovado.
-3. **Shim ≠ Supabase real:** diferenças de privilégios padrão/`auth` podem exigir ajuste. Mitigação: guardas estruturais no teste (RLS em toda tabela; `anon` sem privilégio) e validação no projeto real logo na Fase 1.
-4. Migrations futuras precisam repetir `revoke`/`grant` explícitos em tabelas novas (o teste estrutural acusa se faltar RLS ou se `anon` ganhar acesso).
-5. Dependências npm não auditadas; sem lockfile revisado.
-6. `price_history` crescerá rápido: definir retenção/agregação antes de produção.
+1. **Regras do programa vêm de fontes secundárias**; conferir nos Termos oficiais.
+2. **Fonte de preços indefinida:** depende do spike da API de catálogo. É o maior risco do projeto.
+3. **Partida a frio:** sem ≥ 14 dias de histórico não há desconto comprovado.
+4. **Senha do banco do Supabase foi exposta no chat** (não está em nenhum arquivo do repositório). Recomendado redefini-la.
+5. Migrations futuras precisam de `revoke`/`grant` explícitos; o teste estrutural acusa RLS ausente ou acesso de `anon`.
+6. `price_history` crescerá rápido: definir retenção antes de produção.
+7. Dependências npm não auditadas.
 
 ## Próxima tarefa
-1. Você: criar o repositório no GitHub (e me dar acesso para publicar) e criar um **projeto Supabase novo** (independente do OrbiRumo).
-2. Spike do Mercado Livre com a conta de afiliado (o que a API/painel permitem).
-3. Scaffold do app TanStack Start + login + aplicar a migration no Supabase real e repetir os testes de RLS lá.
+1. Usuário: aplicar a migration 2 no SQL Editor do Supabase e rodar a verificação.
+2. Usuário: rodar `node scripts/spike-ml-api.mjs` (com App ID/Secret do ML) e colar o resumo.
+3. Claude: com o resultado, escolher o modo de descoberta e criar o app TanStack Start + login.

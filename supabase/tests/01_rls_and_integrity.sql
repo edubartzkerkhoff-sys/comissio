@@ -71,9 +71,13 @@ insert into public.affiliate_accounts (id, user_id, program, affiliate_tag, encr
   ('a4000000-0000-0000-0000-000000000001', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'mercadolivre', 'tag-a', 'ciphertext-a'),
   ('b4000000-0000-0000-0000-000000000001', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'mercadolivre', 'tag-b', 'ciphertext-b');
 
-insert into public.channels (id, user_id, kind, name, encrypted_credentials) values
-  ('a5000000-0000-0000-0000-000000000001', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'telegram', 'Canal A', 'tok-a'),
-  ('b5000000-0000-0000-0000-000000000001', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'telegram', 'Canal B', 'tok-b');
+insert into public.channels (id, user_id, kind, name, encrypted_credentials, is_public, media_approved_at) values
+  -- canal do A: público e com mídia aprovada (apto a publicar)
+  ('a5000000-0000-0000-0000-000000000001', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'telegram', 'Canal A', 'tok-a', true, now()),
+  ('b5000000-0000-0000-0000-000000000001', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'telegram', 'Canal B', 'tok-b', true, now()),
+  -- canais do A sem aprovação / privado (para testar o bloqueio)
+  ('a5000000-0000-0000-0000-000000000002', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'telegram', 'Canal A não aprovado', 'tok-a2', true, null),
+  ('a5000000-0000-0000-0000-000000000003', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'whatsapp', 'Grupo A privado', null, false, now());
 
 do $$ begin raise notice '--- Guardas estruturais (valem para migrations futuras) ---'; end $$;
 
@@ -158,8 +162,48 @@ select t.expect_error('canal do B não pode ser usado em publicação do A (FK c
      ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'a3000000-0000-0000-0000-000000000001',
       'b5000000-0000-0000-0000-000000000001', 'x')$q$, '23503');
 
+do $$ begin raise notice '--- Conformidade com o programa de afiliados ---'; end $$;
+
+select t.expect_error('não agenda publicação em canal sem mídia aprovada', 'postgres', null,
+  $q$insert into public.publications (user_id, offer_id, channel_id, content, status) values
+     ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'a3000000-0000-0000-0000-000000000001',
+      'a5000000-0000-0000-0000-000000000002', 'x', 'scheduled')$q$, '23514');
+select t.expect_error('não agenda publicação em grupo privado/fechado', 'postgres', null,
+  $q$insert into public.publications (user_id, offer_id, channel_id, content, status) values
+     ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'a3000000-0000-0000-0000-000000000001',
+      'a5000000-0000-0000-0000-000000000003', 'x', 'published')$q$, '23514');
+-- rascunho em canal não aprovado é permitido (só não pode ser agendado)
+insert into public.publications (id, user_id, offer_id, channel_id, content, status) values
+  ('a6000000-0000-0000-0000-000000000009', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+   'a3000000-0000-0000-0000-000000000001', 'a5000000-0000-0000-0000-000000000002', 'x', 'draft');
+select t.expect_error('rascunho em canal não aprovado não pode ser agendado depois', 'postgres', null,
+  $q$update public.publications set status = 'scheduled' where id = 'a6000000-0000-0000-0000-000000000009'$q$, '23514');
+select t.expect_error('não dá para mover publicação agendada para canal não aprovado', 'postgres', null,
+  $q$update public.publications set channel_id = 'a5000000-0000-0000-0000-000000000002'
+     where id = 'a6000000-0000-0000-0000-000000000001'$q$, '23514');
+
+select t.expect_int('cliques: usuário registra e lê os próprios cliques do painel', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  $q$with i as (insert into public.clicks (user_id, product_id, stat_date, click_count)
+       values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'a2000000-0000-0000-0000-000000000001', '2026-12-18', 12) returning 1)
+     select count(*) from i$q$, 1);
+select t.expect_error('cliques: mesmo produto/dia/origem não duplica', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  $q$insert into public.clicks (user_id, product_id, stat_date, click_count)
+     values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'a2000000-0000-0000-0000-000000000001', '2026-12-18', 99)$q$, '23505');
+select t.expect_int('cliques: B não enxerga os cliques do A', 'authenticated', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
+  'select count(*) from public.clicks', 0);
+select t.expect_error('cliques: não aceita contagem negativa', 'postgres', null,
+  $q$insert into public.clicks (user_id, product_id, stat_date, click_count)
+     values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'a2000000-0000-0000-0000-000000000001', '2026-12-17', -1)$q$, '23514');
+select t.expect_error('cliques: exige link ou produto', 'postgres', null,
+  $q$insert into public.clicks (user_id, stat_date, click_count)
+     values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '2026-12-17', 1)$q$, '23514');
+
 insert into public.sales (user_id, external_order_id, sale_amount_cents, occurred_at)
 values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'ORDER-1', 10000, now());
+select t.expect_int('venda "Recusada" (rejected) é aceita', 'postgres', null,
+  $q$with i as (insert into public.sales (user_id, external_order_id, sale_amount_cents, occurred_at, status)
+       values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'ORDER-REJ', 5000, now(), 'rejected') returning 1)
+     select count(*) from i$q$, 1);
 select t.expect_error('importar o mesmo pedido duas vezes é rejeitado (idempotência)', 'postgres', null,
   $q$insert into public.sales (user_id, external_order_id, sale_amount_cents, occurred_at)
      values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'ORDER-1', 10000, now())$q$, '23505');
