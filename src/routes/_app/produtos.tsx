@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { ProductImport } from "@/components/product-import";
-import { Badge, Button, Card, EmptyState, ErrorBox, Loading, PageHeader, inputClass } from "@/components/ui";
+import { Badge, Button, Card, EmptyState, ErrorBox, EvidenceMeter, Loading, PageHeader, inputClass } from "@/components/ui";
+import { evidenceFromStats } from "@/lib/today";
 import {
   deleteProduct,
   evaluateAndSubmit,
@@ -20,8 +21,6 @@ import { useAsync } from "@/lib/use-async";
 
 export const Route = createFileRoute("/_app/produtos")({ component: ProductsPage });
 
-const DAY = 86_400_000;
-
 function ProductsPage() {
   const products = useAsync(listProducts);
   const categories = useAsync(listCategories);
@@ -37,7 +36,7 @@ function ProductsPage() {
       {notice ? <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{notice}</div> : null}
       {actionError ? <div className="mb-4"><ErrorBox message={actionError} /></div> : null}
 
-      <div className="mb-4 flex flex-wrap gap-2">
+      <div className="mb-4 flex flex-wrap items-start gap-2">
         <ProductImport
           categories={categories.data ?? []}
           onDone={(msg) => {
@@ -46,16 +45,16 @@ function ProductsPage() {
             products.reload();
           }}
         />
+        <NewProductForm
+          categories={categories.data ?? []}
+          onDone={(msg) => {
+            setActionError(null);
+            setNotice(msg);
+            products.reload();
+          }}
+          onError={setActionError}
+        />
       </div>
-      <NewProductForm
-        categories={categories.data ?? []}
-        onDone={(msg) => {
-          setActionError(null);
-          setNotice(msg);
-          products.reload();
-        }}
-        onError={setActionError}
-      />
 
       <div className="mt-6">
         {products.loading ? <Loading /> : null}
@@ -151,7 +150,7 @@ function NewProductForm({
     return <Button onClick={() => setOpen(true)}>Cadastrar produto</Button>;
   }
   return (
-    <Card>
+    <Card className="w-full">
       <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
         <label className="sm:col-span-2 text-sm">
           <span className="font-medium text-slate-700">Link do anúncio (opcional)</span>
@@ -227,8 +226,6 @@ function ProductCard({
   const [newPrice, setNewPrice] = useState("");
   const [result, setResult] = useState<{ r: ScoreResult; status: string } | null>(null);
 
-  const spanDays = p.first_observed_at ? Math.floor((Date.now() - Date.parse(p.first_observed_at)) / DAY) : 0;
-
   async function observe() {
     const cents = parseBRLToCents(newPrice);
     if (cents === null) return onError("Preço inválido. Use por exemplo 1.299,90.");
@@ -298,13 +295,12 @@ function ProductCard({
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
             <Badge tone={p.available ? "green" : "red"}>{p.available ? "Disponível" : "Indisponível"}</Badge>
-            <Badge tone="slate">{p.observations} {p.observations === 1 ? "observação" : "observações"} em {spanDays} {spanDays === 1 ? "dia" : "dias"}</Badge>
-            {p.observations < 6 || spanDays < 14 ? <Badge tone="amber">Histórico ainda insuficiente para comprovar desconto</Badge> : <Badge tone="blue">Histórico suficiente</Badge>}
           </div>
+          <div className="mt-3 max-w-xs"><EvidenceMeter {...evidenceFromStats(p.observations, p.first_observed_at)} /></div>
         </div>
         <div className="flex flex-wrap items-end gap-2">
           <input
-            className={`${inputClass} w-32`}
+            className={`${inputClass} w-32!`}
             value={newPrice}
             onChange={(e) => setNewPrice(e.target.value)}
             placeholder="Preço hoje"

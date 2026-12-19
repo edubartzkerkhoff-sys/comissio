@@ -43,47 +43,40 @@ function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-brand-900 px-4">
-      <div className="w-full max-w-sm rounded-2xl bg-white p-8 shadow-xl">
-        <img src="/logo.png" alt="" className="mx-auto h-14 w-14 rounded-xl" />
-        <h1 className="mt-4 text-center text-xl font-semibold text-slate-900">Entrar no Comissio</h1>
-        <p className="mt-1 text-center text-sm text-slate-500">Acesso restrito ao administrador.</p>
-
-        <form onSubmit={onSubmit} className="mt-6 space-y-4">
-          <div>
-            <label htmlFor="email" className="mb-1 block text-sm font-medium text-slate-700">
-              E-mail
-            </label>
-            <input
-              id="email"
-              type="email"
-              autoComplete="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className={inputClass}
-            />
-          </div>
-          <div>
-            <label htmlFor="password" className="mb-1 block text-sm font-medium text-slate-700">
-              Senha
-            </label>
-            <input
-              id="password"
-              type="password"
-              autoComplete="current-password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className={inputClass}
-            />
-          </div>
-          {error ? <ErrorBox message={error} /> : null}
-          <Button type="submit" disabled={loading} className="w-full">
-            {loading ? "Entrando…" : "Entrar"}
-          </Button>
-        </form>
-      </div>
+    <main className="grid min-h-screen lg:grid-cols-2">
+      <section className="hidden flex-col justify-between bg-brand-900 p-12 text-white lg:flex">
+        <div className="flex items-center gap-3 text-xl font-extrabold">
+          <img src="/logo.png" alt="" className="h-10 w-10 rounded-xl" /> Comissio
+        </div>
+        <div>
+          <p className="max-w-md text-4xl font-extrabold leading-tight tracking-tight">Só divulga o que o histórico de preço comprova.</p>
+          <p className="mt-4 max-w-md text-brand-100/75">Ofertas pontuadas por regras claras, textos conferidos contra os dados reais e comissões separadas por situação.</p>
+        </div>
+        <div className="flex gap-1.5" aria-hidden="true">
+          {[1, 2, 3].map((i) => (
+            <span key={i} className="h-1.5 w-10 rounded-sm bg-signal" style={{ opacity: 0.4 + i * 0.2 }} />
+          ))}
+        </div>
+      </section>
+      <section className="flex items-center justify-center bg-paper px-6 py-12">
+        <div className="w-full max-w-sm">
+          <img src="/logo.png" alt="" className="h-12 w-12 rounded-xl lg:hidden" />
+          <h1 className="mt-4 text-2xl font-extrabold tracking-tight text-ink lg:mt-0">Entrar no Comissio</h1>
+          <p className="mt-1 text-sm text-slate-600">Acesso restrito ao administrador.</p>
+          <form onSubmit={onSubmit} className="mt-8 space-y-4">
+            <div>
+              <label htmlFor="email" className="mb-1 block text-sm font-medium text-slate-700">E-mail</label>
+              <input id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} className={inputClass} />
+            </div>
+            <div>
+              <label htmlFor="password" className="mb-1 block text-sm font-medium text-slate-700">Senha</label>
+              <input id="password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} className={inputClass} />
+            </div>
+            {error ? <ErrorBox message={error} /> : null}
+            <Button type="submit" disabled={loading} className="w-full">{loading ? "Entrando…" : "Entrar"}</Button>
+          </form>
+        </div>
+      </section>
     </main>
   );
 }

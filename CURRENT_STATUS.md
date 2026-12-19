@@ -22,8 +22,8 @@ Legenda: **Implementado** = código existe · **Testado** = testes automatizados
 | Comissões: lançar venda, importar relatório CSV com conferência de colunas, status separados (em revisão / aprovada / paga / recusada) | ✅ | ✅ parser, status, datas | ❌ | **O formato real do CSV do painel do ML é desconhecido**; por isso a tela deixa você mapear as colunas e só aceita status que reconhece. Teste com um relatório real. |
 | App web: TanStack Start + React 19 + Tailwind, build para Cloudflare Workers | ✅ | ⚠️ | ❌ | `vite build` e `tsc` passam; servidor sobe e entrega todas as páginas (HTTP 200). **Interface nunca foi aberta em navegador por mim.** |
 | Login (Supabase Auth, e-mail e senha) e proteção das rotas | ✅ | ❌ | ✅ | Usuário entrou no app real em 2026-12-19; tela Configurações mostrou migrations 1 e 2 como OK (print do usuário). Sem teste automatizado de login. |
-| Menu lateral com os 13 itens, responsivo (celular com botão Menu) | ✅ | ❌ | ❌ | Seções sem módulo mostram "Em desenvolvimento" com a fase prevista; sem botões de enfeite. |
-| Visão geral com dados reais do banco | ✅ | ❌ | ❌ | Contagens e somas reais; zeros enquanto não houver dados. |
+| Menu lateral agrupado (Encontrar/Divulgar/Resultados/Sistema) com ícones, responsivo (celular com botão Menu) | ✅ | ❌ | ⚠️ renderização conferida por mim em captura de tela (Chromium, dados simulados, desktop e celular) | Seções sem módulo mostram "Em desenvolvimento" com a fase prevista. Fonte Manrope não pôde ser carregada no meu ambiente; vista com fonte substituta. |
+| Visão geral como painel do dia: tarefas (registrar preço, decidir ofertas, colar link, publicar), medidor de prova de desconto por produto, funil e comissões separadas | ✅ | ✅ lógica das tarefas e da evidência (8) | ⚠️ layout conferido em captura com dados simulados; dados reais ainda não vistos | Medidor também aparece em Produtos. |
 | Garimpo: categorias (adicionar, remover, prioridade, ativar; 12 iniciais) | ✅ | ⚠️ só funções puras | ❌ | Slug e lista inicial testados; telas não. |
 | Canais: cadastro com "público" e "mídia aprovada", ativar/pausar | ✅ | ⚠️ só regra de elegibilidade | ❌ | A regra espelha o trigger do banco, que é testado em SQL. |
 | Central de aprovação (aprovar, rejeitar, descartar) | ✅ | ❌ | ❌ | Vazia por não haver ofertas ainda. |
@@ -37,7 +37,7 @@ Legenda: **Implementado** = código existe · **Testado** = testes automatizados
 - **Pendente:** repetir o spike com credenciais após a aprovação.
 
 ## Testes realizados
-- `npm test` → **90/90** (25 motor + 13 app + 26 avaliação/preço/ID + 16 CSV/importações/link + 6 texto/validador + 4 relatórios).
+- `npm test` → **98/98** (25 motor + 13 app + 26 avaliação/preço/ID + 16 CSV/importações/link + 6 texto/validador + 4 relatórios + 8 tarefas do dia).
 - `npx tsc --noEmit` → sem erros · `npx vite build` → ok.
 - `npm run test:db` → **77/77** (migrations 1–4, RLS, fila de jobs, funções das migrations 3 e 4) em PostgreSQL 16 local com shim.
 - Smoke test do servidor: `/login`, `/`, `/garimpo`, `/canais`, `/logo.png` respondem 200.

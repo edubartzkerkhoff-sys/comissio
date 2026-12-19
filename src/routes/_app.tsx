@@ -1,5 +1,6 @@
 import { Link, Outlet, createFileRoute, redirect, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
 import { useState } from "react";
+import { Icon } from "@/components/icons";
 import { Card, ErrorBox } from "@/components/ui";
 import { friendlyError } from "@/lib/errors";
 import { getSupabase } from "@/lib/supabase";
@@ -31,8 +32,9 @@ function SetupError({ error }: ErrorComponentProps) {
   );
 }
 
-const linkBase = "flex items-center rounded-lg px-3 py-2 text-sm font-medium text-brand-50/80 transition hover:bg-white/10 hover:text-white";
-const linkActive = { className: "bg-white/15 text-white" };
+const linkBase =
+  "group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-brand-100/75 transition hover:bg-white/10 hover:text-white";
+const linkActive = { className: "bg-white/12 text-white shadow-[inset_3px_0_0_var(--color-signal)]" };
 
 function AppLayout() {
   const router = useRouter();
@@ -44,11 +46,12 @@ function AppLayout() {
     await router.navigate({ to: "/login" });
   }
 
-  const section = (slug: string, label: string) => (
+  const section = (slug: string, label: string, icon: string) => (
     <Link to="/$section" params={{ section: slug }} onClick={close} className={linkBase} activeProps={linkActive}>
-      {label}
+      <Icon name={icon} /> {label}
     </Link>
   );
+  const heading = (text: string) => <p className="px-3 pb-1 pt-5 text-xs font-semibold text-brand-100/45">{text}</p>;
 
   return (
     <div className="min-h-screen md:flex">
@@ -69,47 +72,53 @@ function AppLayout() {
       </header>
 
       <aside
-        className={`${open ? "block" : "hidden"} fixed inset-x-0 top-[52px] bottom-0 z-20 overflow-y-auto bg-brand-900 p-4 md:static md:inset-auto md:block md:w-64 md:shrink-0 md:overflow-visible`}
+        className={`${open ? "block" : "hidden"} fixed inset-x-0 top-[52px] bottom-0 z-20 overflow-y-auto bg-brand-900 p-4 md:sticky md:top-0 md:block md:h-screen md:w-64 md:shrink-0 md:overflow-y-auto`}
       >
         <div className="mb-6 hidden items-center gap-2 px-2 text-lg font-semibold text-white md:flex">
           <img src="/logo.png" alt="" className="h-8 w-8 rounded-lg" /> Comissio
         </div>
-        <nav className="space-y-1" aria-label="Menu principal">
+        <nav className="space-y-0.5" aria-label="Menu principal">
           <Link to="/" activeOptions={{ exact: true }} onClick={close} className={linkBase} activeProps={linkActive}>
-            Visão geral
+            <Icon name="home" /> Visão geral
           </Link>
+          {heading("Encontrar")}
           <Link to="/garimpo" onClick={close} className={linkBase} activeProps={linkActive}>
-            Garimpo de ofertas
+            <Icon name="search" /> Garimpo de ofertas
           </Link>
-          {section("produtos", "Produtos")}
-          {section("promocoes", "Promoções")}
+          {section("produtos", "Produtos", "box")}
+          {section("promocoes", "Promoções", "tag")}
+          {heading("Divulgar")}
           <Link to="/aprovacao" onClick={close} className={linkBase} activeProps={linkActive}>
-            Central de aprovação
+            <Icon name="check" /> Central de aprovação
           </Link>
-          {section("links", "Links de afiliados")}
-          {section("publicacoes", "Publicações")}
+          {section("links", "Links de afiliados", "link")}
+          {section("publicacoes", "Publicações", "send")}
           <Link to="/canais" onClick={close} className={linkBase} activeProps={linkActive}>
-            Canais
+            <Icon name="radio" /> Canais
           </Link>
-          {section("comissoes", "Comissões")}
-          {section("relatorios", "Relatórios")}
-          {section("ia", "Inteligência artificial")}
-          {section("automacoes", "Automações")}
+          {heading("Resultados")}
+          {section("comissoes", "Comissões", "coins")}
+          {section("relatorios", "Relatórios", "chart")}
+          {heading("Sistema")}
+          {section("ia", "Inteligência artificial", "spark")}
+          {section("automacoes", "Automações", "bolt")}
           <Link to="/configuracoes" onClick={close} className={linkBase} activeProps={linkActive}>
-            Configurações
+            <Icon name="cog" /> Configurações
           </Link>
         </nav>
         <button
           type="button"
           onClick={signOut}
-          className="mt-6 w-full rounded-lg px-3 py-2 text-left text-sm text-brand-50/70 hover:bg-white/10 hover:text-white"
+          className="mt-6 flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm text-brand-100/70 hover:bg-white/10 hover:text-white"
         >
-          Sair
+          <Icon name="out" /> Sair
         </button>
       </aside>
 
-      <main className="min-w-0 flex-1 p-4 md:p-8">
-        <Outlet />
+      <main className="min-w-0 flex-1 p-4 md:p-10">
+        <div className="mx-auto max-w-6xl">
+          <Outlet />
+        </div>
       </main>
     </div>
   );

@@ -45,7 +45,7 @@ export function ProductImport({ categories, onDone }: { categories: Array<{ id: 
 
   if (!open) return <Button variant="secondary" onClick={() => setOpen(true)}>Importar planilha (CSV)</Button>;
   return (
-    <Card>
+    <Card className="w-full">
       <p className="text-sm font-medium text-slate-900">Importar produtos de uma planilha CSV</p>
       <p className="mt-1 text-sm text-slate-600">
         Colunas aceitas: <strong>titulo</strong> e <strong>preco</strong> (obrigatórias); link, categoria, nota, avaliacoes, vendidos, imagem, preco de, disponivel (opcionais). Separador “;” ou “,”.
