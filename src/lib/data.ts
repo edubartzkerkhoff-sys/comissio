@@ -398,6 +398,8 @@ export async function checkDatabase(): Promise<DbCheck[]> {
     { label: "Migration 2 · canais públicos/aprovados", run: () => sb.from("channels").select("is_public,media_approved_at").limit(1) },
     { label: "Migration 2 · cliques diários", run: () => sb.from("clicks").select("stat_date,click_count").limit(1) },
     { label: "Migration 3 · cadastro manual e avaliação", run: () => sb.rpc("ensure_manual_source") },
+    // chamada com lista vazia: não grava nada; só confirma que a função da migration 4 existe
+    { label: "Migration 4 · importação de vendas", run: () => sb.rpc("import_sales", { p_rows: [] }) },
   ];
   const out: DbCheck[] = [];
   for (const p of probes) {

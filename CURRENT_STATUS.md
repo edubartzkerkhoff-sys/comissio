@@ -1,6 +1,6 @@
 # Comissio — Status atual
 
-**Data:** 2026-12-19 · **Etapa:** Fase 1 em andamento — app web com login, categorias, canais, **cadastro manual de produtos/preços, avaliação de ofertas** e Central de aprovação; falta ligar o garimpo automático.
+**Data:** 2026-12-19 · **Etapa:** Fase 1 em andamento — app web com login, categorias, canais, **cadastro manual e por CSV de produtos/preços, avaliação de ofertas, links de afiliado e lançamento/importação de vendas e comissões** e Central de aprovação; falta ligar o garimpo automático.
 
 Legenda: **Implementado** = código existe · **Testado** = testes automatizados passam · **Validado** = conferido em condições reais · **Pendente**.
 
@@ -14,6 +14,10 @@ Legenda: **Implementado** = código existe · **Testado** = testes automatizados
 | Migration 3 (funções `register_price_observation` e `submit_offer_evaluation`, SECURITY DEFINER) | ✅ | ✅ | ❌ | 17 verificações SQL novas (63 no total). **Ainda não aplicada no Supabase real**: aplicar o arquivo e conferir em Configurações. |
 | Produtos: cadastro manual, novo preço (sempre com a data de agora, sem retroativo), avaliar oferta, remover | ✅ | ⚠️ funções puras (parser de preço, ID do ML, montagem do histórico) + SQL | ❌ | Telas nunca abertas por mim; dependem da migration 3 no banco real. |
 | Promoções: lista de ofertas com score, desconto comprovado e alertas | ✅ | ❌ | ❌ | |
+| Migration 4 (`import_sales` idempotente + trava de observações repetidas < 6 h) | ✅ | ✅ | ❌ | 14 verificações SQL novas (77 no total). **Ainda não aplicada no Supabase real.** |
+| Importar produtos por CSV (colunas flexíveis pt/en, erros por linha) | ✅ | ✅ leitor/validador | ❌ | Tela nunca aberta por mim. |
+| Links de afiliados: conta (só apelido), fila de ofertas aprovadas, colar link do gerador oficial (valida https + domínio ML, bloqueia encurtadores externos; guarda o link sem alterar) | ✅ | ✅ validador | ❌ | Não verifico se o link é realmente seu/rastreável: isso só o painel do ML confirma. |
+| Comissões: lançar venda, importar relatório CSV com conferência de colunas, status separados (em revisão / aprovada / paga / recusada) | ✅ | ✅ parser, status, datas | ❌ | **O formato real do CSV do painel do ML é desconhecido**; por isso a tela deixa você mapear as colunas e só aceita status que reconhece. Teste com um relatório real. |
 | App web: TanStack Start + React 19 + Tailwind, build para Cloudflare Workers | ✅ | ⚠️ | ❌ | `vite build` e `tsc` passam; servidor sobe e entrega todas as páginas (HTTP 200). **Interface nunca foi aberta em navegador por mim.** |
 | Login (Supabase Auth, e-mail e senha) e proteção das rotas | ✅ | ❌ | ✅ | Usuário entrou no app real em 2026-12-19; tela Configurações mostrou migrations 1 e 2 como OK (print do usuário). Sem teste automatizado de login. |
 | Menu lateral com os 13 itens, responsivo (celular com botão Menu) | ✅ | ❌ | ❌ | Seções sem módulo mostram "Em desenvolvimento" com a fase prevista; sem botões de enfeite. |
@@ -31,9 +35,9 @@ Legenda: **Implementado** = código existe · **Testado** = testes automatizados
 - **Pendente:** repetir o spike com credenciais após a aprovação.
 
 ## Testes realizados
-- `npm test` → **64/64** (25 motor + 13 app + 26 avaliação/parser de preço/ID do ML).
+- `npm test` → **80/80** (25 motor + 13 app + 26 avaliação/preço/ID do ML + 16 CSV/importações/validação de link).
 - `npx tsc --noEmit` → sem erros · `npx vite build` → ok.
-- `npm run test:db` → **63/63** (migrations 1–3, RLS, fila de jobs, funções da migration 3) em PostgreSQL 16 local com shim.
+- `npm run test:db` → **77/77** (migrations 1–4, RLS, fila de jobs, funções das migrations 3 e 4) em PostgreSQL 16 local com shim.
 - Smoke test do servidor: `/login`, `/`, `/garimpo`, `/canais`, `/logo.png` respondem 200.
 
 ## Ainda NÃO existe
@@ -58,6 +62,6 @@ Legenda: **Implementado** = código existe · **Testado** = testes automatizados
 7. Dependências npm: 0 vulnerabilidades no `npm install` de 2026-12-19; sem auditoria contínua.
 
 ## Próxima tarefa
-1. Usuário: aplicar a migration 3 no SQL Editor do Supabase (`supabase/migrations/20261219000003_manual_product_entry.sql`) e conferir em Configurações → Verificar migrations.
+1. Usuário: aplicar no SQL Editor do Supabase, nesta ordem, `20261219000003_manual_product_entry.sql` e `20261219000004_sales_import_and_history_guard.sql`; depois conferir em Configurações → Verificar migrations (devem aparecer 9 linhas OK).
 2. Usuário: aguardar aprovação do app no Mercado Livre e repetir o spike com credenciais.
 3. Claude: conforme o resultado do spike, construir o conector de catálogo e o job de coleta de preços (`tick`) — ou o modo curadoria manual.

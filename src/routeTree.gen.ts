@@ -15,8 +15,10 @@ import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppSectionRouteImport } from './routes/_app/$section'
 import { Route as AppAprovacaoRouteImport } from './routes/_app/aprovacao'
 import { Route as AppCanaisRouteImport } from './routes/_app/canais'
+import { Route as AppComissoesRouteImport } from './routes/_app/comissoes'
 import { Route as AppConfiguracoesRouteImport } from './routes/_app/configuracoes'
 import { Route as AppGarimpoRouteImport } from './routes/_app/garimpo'
+import { Route as AppLinksRouteImport } from './routes/_app/links'
 import { Route as AppProdutosRouteImport } from './routes/_app/produtos'
 import { Route as AppPromocoesRouteImport } from './routes/_app/promocoes'
 
@@ -49,6 +51,11 @@ const AppCanaisRoute = AppCanaisRouteImport.update({
   path: '/canais',
   getParentRoute: () => AppRoute,
 } as any)
+const AppComissoesRoute = AppComissoesRouteImport.update({
+  id: '/comissoes',
+  path: '/comissoes',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppConfiguracoesRoute = AppConfiguracoesRouteImport.update({
   id: '/configuracoes',
   path: '/configuracoes',
@@ -57,6 +64,11 @@ const AppConfiguracoesRoute = AppConfiguracoesRouteImport.update({
 const AppGarimpoRoute = AppGarimpoRouteImport.update({
   id: '/garimpo',
   path: '/garimpo',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppLinksRoute = AppLinksRouteImport.update({
+  id: '/links',
+  path: '/links',
   getParentRoute: () => AppRoute,
 } as any)
 const AppProdutosRoute = AppProdutosRouteImport.update({
@@ -76,8 +88,10 @@ export interface FileRoutesByFullPath {
   '/$section': typeof AppSectionRoute
   '/aprovacao': typeof AppAprovacaoRoute
   '/canais': typeof AppCanaisRoute
+  '/comissoes': typeof AppComissoesRoute
   '/configuracoes': typeof AppConfiguracoesRoute
   '/garimpo': typeof AppGarimpoRoute
+  '/links': typeof AppLinksRoute
   '/produtos': typeof AppProdutosRoute
   '/promocoes': typeof AppPromocoesRoute
 }
@@ -86,8 +100,10 @@ export interface FileRoutesByTo {
   '/$section': typeof AppSectionRoute
   '/aprovacao': typeof AppAprovacaoRoute
   '/canais': typeof AppCanaisRoute
+  '/comissoes': typeof AppComissoesRoute
   '/configuracoes': typeof AppConfiguracoesRoute
   '/garimpo': typeof AppGarimpoRoute
+  '/links': typeof AppLinksRoute
   '/produtos': typeof AppProdutosRoute
   '/promocoes': typeof AppPromocoesRoute
   '/': typeof AppIndexRoute
@@ -99,8 +115,10 @@ export interface FileRoutesById {
   '/_app/$section': typeof AppSectionRoute
   '/_app/aprovacao': typeof AppAprovacaoRoute
   '/_app/canais': typeof AppCanaisRoute
+  '/_app/comissoes': typeof AppComissoesRoute
   '/_app/configuracoes': typeof AppConfiguracoesRoute
   '/_app/garimpo': typeof AppGarimpoRoute
+  '/_app/links': typeof AppLinksRoute
   '/_app/produtos': typeof AppProdutosRoute
   '/_app/promocoes': typeof AppPromocoesRoute
   '/_app/': typeof AppIndexRoute
@@ -113,8 +131,10 @@ export interface FileRouteTypes {
     | '/$section'
     | '/aprovacao'
     | '/canais'
+    | '/comissoes'
     | '/configuracoes'
     | '/garimpo'
+    | '/links'
     | '/produtos'
     | '/promocoes'
   fileRoutesByTo: FileRoutesByTo
@@ -123,8 +143,10 @@ export interface FileRouteTypes {
     | '/$section'
     | '/aprovacao'
     | '/canais'
+    | '/comissoes'
     | '/configuracoes'
     | '/garimpo'
+    | '/links'
     | '/produtos'
     | '/promocoes'
     | '/'
@@ -135,8 +157,10 @@ export interface FileRouteTypes {
     | '/_app/$section'
     | '/_app/aprovacao'
     | '/_app/canais'
+    | '/_app/comissoes'
     | '/_app/configuracoes'
     | '/_app/garimpo'
+    | '/_app/links'
     | '/_app/produtos'
     | '/_app/promocoes'
     | '/_app/'
@@ -191,6 +215,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppCanaisRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/comissoes': {
+      id: '/_app/comissoes'
+      path: '/comissoes'
+      fullPath: '/comissoes'
+      preLoaderRoute: typeof AppComissoesRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/configuracoes': {
       id: '/_app/configuracoes'
       path: '/configuracoes'
@@ -203,6 +234,13 @@ declare module '@tanstack/react-router' {
       path: '/garimpo'
       fullPath: '/garimpo'
       preLoaderRoute: typeof AppGarimpoRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/links': {
+      id: '/_app/links'
+      path: '/links'
+      fullPath: '/links'
+      preLoaderRoute: typeof AppLinksRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/produtos': {
@@ -226,8 +264,10 @@ interface AppRouteChildren {
   AppSectionRoute: typeof AppSectionRoute
   AppAprovacaoRoute: typeof AppAprovacaoRoute
   AppCanaisRoute: typeof AppCanaisRoute
+  AppComissoesRoute: typeof AppComissoesRoute
   AppConfiguracoesRoute: typeof AppConfiguracoesRoute
   AppGarimpoRoute: typeof AppGarimpoRoute
+  AppLinksRoute: typeof AppLinksRoute
   AppProdutosRoute: typeof AppProdutosRoute
   AppPromocoesRoute: typeof AppPromocoesRoute
   AppIndexRoute: typeof AppIndexRoute
@@ -237,8 +277,10 @@ const AppRouteChildren: AppRouteChildren = {
   AppSectionRoute: AppSectionRoute,
   AppAprovacaoRoute: AppAprovacaoRoute,
   AppCanaisRoute: AppCanaisRoute,
+  AppComissoesRoute: AppComissoesRoute,
   AppConfiguracoesRoute: AppConfiguracoesRoute,
   AppGarimpoRoute: AppGarimpoRoute,
+  AppLinksRoute: AppLinksRoute,
   AppProdutosRoute: AppProdutosRoute,
   AppPromocoesRoute: AppPromocoesRoute,
   AppIndexRoute: AppIndexRoute,

@@ -7,23 +7,11 @@ export interface SectionInfo {
 }
 
 export const SECTIONS: Record<string, SectionInfo> = {
-  links: {
-    title: "Links de afiliados",
-    phase: "Fase 2",
-    description: "Fila de ofertas aprovadas que precisam de link. Os links são gerados no gerador oficial e colados aqui, sem alteração.",
-    upcoming: ["Lista de aprovadas sem link", "Colar e validar link gerado", "Controle de links expirados"],
-  },
   publicacoes: {
     title: "Publicações",
     phase: "Fase 4",
     description: "Fila, agenda e histórico de publicações, somente em canais públicos e com mídia aprovada.",
     upcoming: ["Fila e agendamento", "Histórico e erros", "Fluxo assistido para canais sem API"],
-  },
-  comissoes: {
-    title: "Comissões",
-    phase: "Fase 5",
-    description: "Vendas e comissões lançadas a partir do painel do afiliado. Estimativas nunca se misturam com valores confirmados.",
-    upcoming: ["Lançar vendas e comissões", "Status: em revisão, aprovada, recusada, cancelada", "Conciliação com produtos e canais"],
   },
   relatorios: {
     title: "Relatórios",

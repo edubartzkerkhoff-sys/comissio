@@ -75,3 +75,10 @@ Regras de configuração: deve existir faixa com mínimo 0; mínimos não podem 
 - Toda observação de preço é gravada com a data do servidor (`now()`); não existe data retroativa. Isso impede fabricar histórico para forjar um desconto.
 - O preço “de” digitado é apenas informativo; o desconto só é comprovado pelas observações do próprio sistema (regras de `src/lib/scoring`).
 - Ofertas só vão à Central de aprovação com produto disponível e pontuação ≥ 60; aprovar continua sendo decisão manual.
+
+## Links, vendas e comissões (migration 4)
+- Link de afiliado: só HTTPS do Mercado Livre (mercadolivre.com.br / meli.la), colado como veio do gerador oficial; encurtadores externos são recusados.
+- Status do painel: Em revisão → pendente · Aprovada → aprovada · Recusada → recusada · Cancelada → cancelada. Texto desconhecido é recusado na importação (não se adivinha status).
+- “Paga” é a única receita realizada; “em revisão” e “aprovada” são sempre mostradas separadas.
+- Reimportar o mesmo pedido atualiza o status (idempotente); o mesmo arquivo (hash) não é importado duas vezes.
+- Observação de preço idêntica em menos de 6 horas não gera nova linha (impede inflar a contagem de evidências).

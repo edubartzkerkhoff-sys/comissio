@@ -287,6 +287,42 @@ select t.expect_int('oferta aprovada mantém o status ao reavaliar', 'authentica
 select t.expect_int('status segue approved após reavaliação', 'postgres', null,
   $q$select count(*) from public.offers o join public.products p on p.id = o.product_id where p.external_id = 'MANUAL-1' and p.user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' and o.status = 'approved' and o.latest_score = 90$q$, 1);
 
+do $$ begin raise notice '--- Migration 4: vendas importadas e proteção do histórico ---'; end $$;
+
+select t.expect_int('registrar o mesmo preço de novo em seguida não cria observação extra', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  $q$select count(*) from (select public.register_price_observation('MANUAL-1', 'Notebook X', 240000), public.register_price_observation('MANUAL-1', 'Notebook X', 240000)) s$q$, 1);
+select t.expect_int('histórico do MANUAL-1 continua com 2 observações', 'postgres', null,
+  $q$select count(*) from public.price_history h join public.products p on p.id = h.product_id where p.external_id = 'MANUAL-1' and p.user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'$q$, 2);
+select t.expect_int('preço diferente é sempre registrado', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  $q$select count(*) from (select public.register_price_observation('MANUAL-1', 'Notebook X', 235000)) s$q$, 1);
+select t.expect_int('agora 3 observações', 'postgres', null,
+  $q$select count(*) from public.price_history h join public.products p on p.id = h.product_id where p.external_id = 'MANUAL-1' and p.user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'$q$, 3);
+
+select t.expect_int('importa 2 vendas com comissões', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  $q$select (public.import_sales('[{"external_order_id":"ML-1","occurred_at":"2026-12-01T10:00:00Z","sale_amount_cents":10000,"commission_cents":800,"status":"pending","commission_status":"pending","external_item_id":"MANUAL-1"},
+                                 {"external_order_id":"ML-2","occurred_at":"2026-12-02T10:00:00Z","sale_amount_cents":5000,"commission_cents":0,"status":"rejected","commission_status":"rejected"}]'::jsonb,
+                                'rel.csv', 'sha-aaa')->>'inserted')::bigint$q$, 2);
+select t.expect_int('2 vendas, 2 comissões e produto vinculado pelo item', 'postgres', null,
+  $q$select (select count(*) from public.sales where user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' and external_order_id in ('ML-1','ML-2')) * 100
+          + (select count(*) from public.commissions c join public.sales s on s.id = c.sale_id where s.user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' and s.external_order_id in ('ML-1','ML-2')) * 10
+          + (select count(*) from public.sales where user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' and external_order_id = 'ML-1' and product_id is not null)$q$, 221);
+select t.expect_error('mesmo arquivo importado duas vezes é rejeitado', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  $q$select public.import_sales('[]'::jsonb, 'rel.csv', 'sha-aaa')$q$, '23505');
+select t.expect_int('novo relatório atualiza o status do mesmo pedido (sem duplicar)', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  $q$select (public.import_sales('[{"external_order_id":"ML-1","occurred_at":"2026-12-01T10:00:00Z","sale_amount_cents":10000,"commission_cents":800,"status":"confirmed","commission_status":"approved"}]'::jsonb,
+                                'rel2.csv', 'sha-bbb')->>'updated')::bigint$q$, 1);
+select t.expect_int('ML-1 agora confirmada/aprovada, ainda 1 linha de cada', 'postgres', null,
+  $q$select count(*) from public.sales s join public.commissions c on c.sale_id = s.id
+     where s.user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' and s.external_order_id = 'ML-1' and s.status = 'confirmed' and c.status = 'approved' and c.approved_at is not null and c.paid_at is null$q$, 1);
+select t.expect_error('valor negativo é rejeitado', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  $q$select public.import_sales('[{"external_order_id":"ML-9","occurred_at":"2026-12-01T10:00:00Z","sale_amount_cents":-1}]'::jsonb)$q$, '22023');
+select t.expect_error('status inválido é rejeitado', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  $q$select public.import_sales('[{"external_order_id":"ML-9","occurred_at":"2026-12-01T10:00:00Z","sale_amount_cents":100,"status":"estimada"}]'::jsonb)$q$, '23514');
+select t.expect_error('anon não executa import_sales', 'anon', null,
+  $q$select public.import_sales('[]'::jsonb)$q$, '42501');
+select t.expect_int('B não enxerga as vendas do A', 'authenticated', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
+  $q$select count(*) from public.sales where external_order_id like 'ML-%'$q$, 0);
+
 do $$ begin raise notice '=== TODOS OS TESTES DE BANCO PASSARAM ==='; end $$;
 
 rollback;

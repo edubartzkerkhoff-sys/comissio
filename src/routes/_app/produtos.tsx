@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
+import { ProductImport } from "@/components/product-import";
 import { Badge, Button, Card, EmptyState, ErrorBox, Loading, PageHeader, inputClass } from "@/components/ui";
 import {
   deleteProduct,
@@ -36,6 +37,16 @@ function ProductsPage() {
       {notice ? <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{notice}</div> : null}
       {actionError ? <div className="mb-4"><ErrorBox message={actionError} /></div> : null}
 
+      <div className="mb-4 flex flex-wrap gap-2">
+        <ProductImport
+          categories={categories.data ?? []}
+          onDone={(msg) => {
+            setActionError(null);
+            setNotice(msg);
+            products.reload();
+          }}
+        />
+      </div>
       <NewProductForm
         categories={categories.data ?? []}
         onDone={(msg) => {
