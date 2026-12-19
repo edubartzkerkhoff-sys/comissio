@@ -27,10 +27,14 @@ export interface Channel {
 export interface PendingOffer {
   id: string;
   price_cents: number;
+  productPriceCents: number | null;
   verified_discount_pct: number | null;
   latest_score: number | null;
   created_at: string;
   flags: string[];
+  bandKey: string | null;
+  components: Record<string, { points: number; max: number }>;
+  history: Array<{ t: number; p: number }>;
   product: { title: string; image_url: string | null; permalink: string | null } | null;
 }
 
@@ -215,8 +219,9 @@ async function hydrateOffers(
 }
 
 export async function listPendingOffers(): Promise<PendingOffer[]> {
+  const sb = getSupabase();
   const offers = check(
-    await getSupabase()
+    await sb
       .from("offers")
       .select(OFFER_COLUMNS)
       .eq("status", "pending_approval")
@@ -224,15 +229,42 @@ export async function listPendingOffers(): Promise<PendingOffer[]> {
       .limit(100),
   ) as Parameters<typeof hydrateOffers>[0];
   const rows = await hydrateOffers(offers);
-  return rows.map((r) => ({
-    id: r.id,
-    price_cents: r.price_cents,
-    verified_discount_pct: r.verified_discount_pct,
-    latest_score: r.latest_score,
-    created_at: offers.find((o) => o.id === r.id)?.created_at ?? r.updated_at,
-    flags: r.flags,
-    product: r.product,
-  }));
+  if (rows.length === 0) return [];
+
+  const productIds = [...new Set(offers.map((o) => o.product_id))];
+  const [prices, hist, scores] = await Promise.all([
+    sb.from("products").select("id,current_price_cents").in("id", productIds),
+    sb.from("price_history").select("product_id,price_cents,observed_at").in("product_id", productIds).order("observed_at", { ascending: true }).limit(5000),
+    sb.from("offer_scores").select("offer_id,band_key,components,scored_at").in("offer_id", offers.map((o) => o.id)).order("scored_at", { ascending: false }),
+  ]);
+  const priceBy = new Map((check(prices) as Array<{ id: string; current_price_cents: number | null }>).map((p) => [p.id, p.current_price_cents]));
+  const histBy = new Map<string, Array<{ t: number; p: number }>>();
+  for (const h of check(hist) as Array<{ product_id: string; price_cents: number; observed_at: string }>) {
+    const arr = histBy.get(h.product_id) ?? [];
+    arr.push({ t: Date.parse(h.observed_at), p: h.price_cents });
+    histBy.set(h.product_id, arr);
+  }
+  const scoreBy = new Map<string, { band_key: string; components: PendingOffer["components"] }>();
+  for (const sc of check(scores) as Array<{ offer_id: string; band_key: string; components: PendingOffer["components"] }>) {
+    if (!scoreBy.has(sc.offer_id)) scoreBy.set(sc.offer_id, sc); // mais recente primeiro
+  }
+  const meta = new Map(offers.map((o) => [o.id, o]));
+  return rows.map((r) => {
+    const m = meta.get(r.id);
+    return {
+      id: r.id,
+      price_cents: r.price_cents,
+      productPriceCents: m ? (priceBy.get(m.product_id) ?? null) : null,
+      verified_discount_pct: r.verified_discount_pct === null ? null : Number(r.verified_discount_pct),
+      latest_score: r.latest_score,
+      created_at: m?.created_at ?? r.updated_at,
+      flags: r.flags,
+      bandKey: scoreBy.get(r.id)?.band_key ?? null,
+      components: scoreBy.get(r.id)?.components ?? {},
+      history: m ? (histBy.get(m.product_id) ?? []) : [],
+      product: r.product,
+    };
+  });
 }
 
 /** Ofertas em qualquer etapa (exceto descartadas/expiradas), mais bem pontuadas primeiro. */
@@ -373,9 +405,16 @@ export async function evaluateAndSubmit(productId: string): Promise<{ result: Sc
 }
 
 export async function setOfferStatus(id: string, status: "approved" | "rejected" | "discarded"): Promise<void> {
+  await setOffersStatus([id], status);
+}
+
+/** Decide várias ofertas de uma vez. Só altera as que ainda estão aguardando aprovação (nunca desfaz decisões antigas). */
+export async function setOffersStatus(ids: string[], status: "approved" | "rejected" | "discarded"): Promise<number> {
+  if (ids.length === 0) return 0;
   const patch = status === "approved" ? { status, approved_at: new Date().toISOString() } : { status };
-  const res = await getSupabase().from("offers").update(patch).eq("id", id);
+  const res = await getSupabase().from("offers").update(patch).in("id", ids).eq("status", "pending_approval").select("id");
   if (res.error) throw res.error;
+  return (res.data ?? []).length;
 }
 
 // --------------------------- Verificação do banco --------------------------
