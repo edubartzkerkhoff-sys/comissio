@@ -1,11 +1,17 @@
 node_modules/
 dist/
+dist-ssr/
+.output/
 .env
 .env.*
 !.env.example
 .DS_Store
 *.log
+*.local
 coverage/
 .wrangler/
 .dev.vars
+.nitro/
+.tanstack/
+.vinxi/
 supabase/.temp/

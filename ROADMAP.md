@@ -14,11 +14,11 @@ Regra de avanço: uma fase só é "concluída" quando houver código, testes pas
 **Conclusão:** `npm test` e `npm run test:db` verdes em CI.
 
 ### Fase 1 — App, autenticação e coleta de dados
-- Criar app TanStack Start (React 19) + login Supabase + layout do painel
+- [x] Criar app TanStack Start (React 19) + login Supabase + layout do painel
 - **Spike da API pública de catálogo do ML** (`scripts/spike-ml-api.mjs`, rodado por você): confirmar se busca/itens/preços podem ser consultados oficialmente. Resultado decide entre descoberta automática e modo curadoria manual
-- Cadastro de canais com marcação "público" e "mídia aprovada"
+- [x] Cadastro de canais com marcação "público" e "mídia aprovada"
 - Interface `SourceConnector`; conectores: ML API (se viável), CSV/manual
-- CRUD de categorias (adicionar/remover/priorizar)
+- [x] CRUD de categorias (adicionar/remover/priorizar)
 - Worker `tick` + job `refresh_prices` gravando `price_history` (**iniciar coleta cedo**: o histórico leva semanas para ficar útil)
 **Conclusão:** produtos reais entrando no banco, preços sendo observados periodicamente, sem intervenção.
 

@@ -73,4 +73,4 @@ comissio/
 ├─ docs/EXTERNAL_DEPENDENCIES.md
 └─ *.md                    # documentação obrigatória na raiz
 ```
-O app TanStack Start será criado na Fase 1 dentro desta mesma estrutura (`app/`).
+O app TanStack Start vive na mesma raiz: `src/routes/` (rotas por arquivo; `_app.tsx` é o layout protegido por login), `src/components/` (UI), `src/lib/` (dados, regras puras e cliente Supabase). As telas autenticadas usam `ssr: false` porque a sessão fica no navegador; os dados são protegidos pelo RLS, não pela tela.
