@@ -52,7 +52,7 @@ export function verifyDiscount(input: OfferInput, config: ScoringConfig): Discou
   };
 
   if (hist.length < config.minHistoryPoints) {
-    reasons.push(`Histórico insuficiente: ${hist.length}/${config.minHistoryPoints} observações.`);
+    reasons.push(`Histórico insuficiente: ${hist.length}/${config.minHistoryPoints} observações anteriores (o registro de hoje não conta).`);
     return base;
   }
   if (spanDays < config.minHistorySpanDays) {
