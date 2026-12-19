@@ -439,6 +439,8 @@ export async function checkDatabase(): Promise<DbCheck[]> {
     { label: "Migration 3 · cadastro manual e avaliação", run: () => sb.rpc("ensure_manual_source") },
     // chamada com lista vazia: não grava nada; só confirma que a função da migration 4 existe
     { label: "Migration 4 · importação de vendas", run: () => sb.rpc("import_sales", { p_rows: [] }) },
+    // migration 5: o painel não pode executar as funções do worker; "42501" (sem permissão) prova que elas existem e estão protegidas
+    { label: "Migration 5 · funções do worker protegidas", run: () => workerFunctionsProtected(sb) },
   ];
   const out: DbCheck[] = [];
   for (const p of probes) {
@@ -486,4 +488,24 @@ export async function getOverview(): Promise<Overview> {
     commissionApprovedCents: sum("approved"),
     revenuePaidCents: sum("paid"),
   };
+}
+
+/** Última rodada do worker automático (gravada em audit_logs pelo próprio worker). */
+export async function getLastWorkerRun(): Promise<{ created_at: string; after: Record<string, unknown> | null } | null> {
+  const rows = check(
+    await getSupabase().from("audit_logs").select("created_at,after").eq("action", "worker.cycle").order("created_at", { ascending: false }).limit(1),
+  ) as Array<{ created_at: string; after: Record<string, unknown> | null }>;
+  return rows[0] ?? null;
+}
+
+async function workerFunctionsProtected(sb: ReturnType<typeof getSupabase>): Promise<{ error: { code?: string; message: string } | null }> {
+  const res = await sb.rpc("service_record_observation", {
+    p_user_id: "00000000-0000-0000-0000-000000000000",
+    p_product_id: "00000000-0000-0000-0000-000000000000",
+    p_price_cents: 1,
+  });
+  // existir E recusar o navegador = correto. Se executasse, seria falha de segurança.
+  if (res.error && res.error.code === "42501") return { error: null };
+  if (!res.error) return { error: { code: "SEC", message: "A função do worker está acessível ao navegador: revise as permissões." } };
+  return { error: res.error };
 }

@@ -2,6 +2,8 @@
 
 Plataforma de garimpo de ofertas e marketing de afiliados (Mercado Livre Brasil). **Status:** Fase 1 em andamento — motor de pontuação, banco de dados e **app web com login, categorias, canais, produtos (manual/CSV) com histórico de preços, avaliação de ofertas, Central de aprovação, links de afiliado e comissões**. A busca automática de ofertas ainda não está conectada (depende da aprovação do app no Mercado Livre Developers). Veja `CURRENT_STATUS.md` e `ROADMAP.md`.
 
+Worker automático: `docs/WORKER.md`.
+
 Documentação: `PROJECT_CONTEXT.md` · `ARCHITECTURE.md` · `BUSINESS_RULES.md` · `ROADMAP.md` · `CURRENT_STATUS.md` · `docs/EXTERNAL_DEPENDENCIES.md`.
 
 ## Requisitos
@@ -15,7 +17,7 @@ npm install
 cp .env.example .env     # preencha VITE_SUPABASE_URL e VITE_SUPABASE_PUBLISHABLE_KEY
 npm run dev              # http://localhost:3000
 ```
-1. No Supabase, aplique as 4 migrations de `supabase/migrations/` na ordem (SQL Editor ou `supabase db push`).
+1. No Supabase, aplique as 5 migrations de `supabase/migrations/` na ordem (SQL Editor ou `supabase db push`).
 2. Crie o seu usuário: Supabase → Authentication → Users → **Add user** (e-mail + senha, marque "Auto Confirm User").
 3. Desative o cadastro público: Authentication → Sign In / Providers → desligue **Allow new users to sign up**.
 4. Entre em `http://localhost:3000/login`. Em **Configurações → Verificar migrations** você confere se o banco está completo.

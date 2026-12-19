@@ -21,6 +21,7 @@ Regra de avanço: uma fase só é "concluída" quando houver código, testes pas
 - [x] Importação de produtos por CSV; links de afiliado manuais (colar do gerador oficial); lançamento/importação de vendas e comissões (migration 4)
 - [x] Publicações assistidas: texto verificado + registro manual (sem IA, sem envio automático)
 - [x] Relatórios básicos (período, mês, produto) e cliques informados do painel
+- [x] Conector ML + worker (preços, descoberta, avaliação) + captura por favorito — implementados, aguardam credenciais para validar (docs/WORKER.md)
 - Interface `SourceConnector`; conectores: ML API (se viável), CSV/manual
 - [x] CRUD de categorias (adicionar/remover/priorizar)
 - Worker `tick` + job `refresh_prices` gravando `price_history` (**iniciar coleta cedo**: o histórico leva semanas para ficar útil)

@@ -323,6 +323,40 @@ select t.expect_error('anon não executa import_sales', 'anon', null,
 select t.expect_int('B não enxerga as vendas do A', 'authenticated', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
   $q$select count(*) from public.sales where external_order_id like 'ML-%'$q$, 0);
 
+do $$ begin raise notice '--- Migration 5: funções do worker ---'; end $$;
+
+select t.expect_int('worker cria candidato na fonte mercadolivre_api', 'service_role', null,
+  $q$select count(*) from (select public.service_upsert_candidate('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'MLB900', 'Produto Auto', 10000, true, 'https://x', null, null, null, null, 4.5, 10, 100)) s$q$, 1);
+select t.expect_int('candidato gravado com fonte api e 1 observação', 'postgres', null,
+  $q$select (select count(*) from public.products p join public.product_sources ps on ps.id = p.source_id
+              where p.user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' and p.external_id = 'MLB900' and ps.key = 'mercadolivre_api' and ps.kind = 'api') * 10
+          + (select count(*) from public.price_history h join public.products p on p.id = h.product_id where p.external_id = 'MLB900')$q$, 11);
+select t.expect_int('worker registra novo preço no produto (preço diferente)', 'service_role', null,
+  $q$select count(*) from (select public.service_record_observation('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', (select id from public.products where external_id = 'MLB900' and user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'), 9000, true)) s where true$q$, 1);
+select t.expect_int('mesma leitura repetida em seguida não duplica', 'service_role', null,
+  $q$select case when public.service_record_observation('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', (select id from public.products where external_id = 'MLB900' and user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'), 9000, true) then 1 else 0 end$q$, 0);
+select t.expect_int('produto atualizado para o preço novo e 2 observações', 'postgres', null,
+  $q$select (select current_price_cents from public.products where external_id = 'MLB900' and user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa') * 10
+          + (select count(*) from public.price_history h join public.products p on p.id = h.product_id where p.external_id = 'MLB900')$q$, 90002);
+select t.expect_error('worker não grava em produto de outro usuário', 'service_role', null,
+  $q$select public.service_record_observation('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', (select id from public.products where external_id = 'MLB900' and user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'), 8000, true)$q$, '42501');
+select t.expect_error('preço inválido é recusado', 'service_role', null,
+  $q$select public.service_record_observation('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', (select id from public.products where external_id = 'MLB900' and user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'), 0, true)$q$, '22023');
+select t.expect_int('worker avalia e abre oferta pendente', 'service_role', null,
+  $q$select count(*) from (select public.service_submit_offer_evaluation('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', (select id from public.products where external_id = 'MLB900' and user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'), 77, 'good', '{}'::jsonb, '{}', null, null)) s$q$, 1);
+select t.expect_int('oferta do MLB900 está pending_approval', 'postgres', null,
+  $q$select count(*) from public.offers o join public.products p on p.id = o.product_id where p.external_id = 'MLB900' and o.status = 'pending_approval' and o.latest_score = 77$q$, 1);
+select t.expect_error('usuário logado NÃO executa service_record_observation', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  $q$select public.service_record_observation('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', (select id from public.products where external_id = 'MLB900' and user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'), 5000, true)$q$, '42501');
+select t.expect_error('usuário logado NÃO executa service_upsert_candidate', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  $q$select public.service_upsert_candidate('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'MLB901', 'X', 100)$q$, '42501');
+select t.expect_error('usuário logado NÃO executa o núcleo _record_observation', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  $q$select public._record_observation('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', (select id from public.products where external_id = 'MLB900' and user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'), 5000, true)$q$, '42501');
+select t.expect_error('anon NÃO executa service_submit_offer_evaluation', 'anon', null,
+  $q$select public.service_submit_offer_evaluation('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', (select id from public.products where external_id = 'MLB900' and user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'), 50, 'x', '{}'::jsonb, '{}', null, null)$q$, '42501');
+select t.expect_int('função do usuário continua funcionando após a refatoração', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  $q$select count(*) from (select public.register_price_observation('MANUAL-77', 'Teste refator', 5000)) s$q$, 1);
+
 do $$ begin raise notice '=== TODOS OS TESTES DE BANCO PASSARAM ==='; end $$;
 
 rollback;

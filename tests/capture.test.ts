@@ -1,0 +1,44 @@
+import { describe, expect, it } from "vitest";
+import { buildBookmarklet, readCaptureParams } from "../src/lib/bookmarklet";
+import { describeRun } from "../src/lib/worker-status";
+
+describe("bookmarklet", () => {
+  it("gera código javascript: com a origem do app, em uma linha e sem requisições", () => {
+    const code = buildBookmarklet("http://localhost:3000/");
+    expect(code.startsWith("javascript:")).toBe(true);
+    expect(code).toContain('"http://localhost:3000"+\'/captura\'');
+    expect(code).not.toContain("\n");
+    expect(code).not.toMatch(/fetch\(|XMLHttpRequest|sendBeacon/);
+  });
+  it("o código gerado é JavaScript sintaticamente válido", () => {
+    const body = buildBookmarklet("https://app.exemplo.com").replace(/^javascript:/, "");
+    expect(() => new Function(body)).not.toThrow();
+  });
+  it("lê parâmetros limitando tamanho e aceitando só https", () => {
+    const r = readCaptureParams({ t: "A".repeat(500), p: "1.299,90", l: "javascript:alert(1)", i: "http://x/y.jpg" });
+    expect(r.title).toHaveLength(300);
+    expect(r.price).toBe("1.299,90");
+    expect(r.link).toBe("");
+    expect(r.image).toBe("");
+    expect(readCaptureParams({ l: "https://produto.mercadolivre.com.br/MLB-1-x" }).link).toContain("MLB-1");
+    expect(readCaptureParams({ t: 5 }).title).toBe("");
+  });
+});
+
+describe("describeRun", () => {
+  it("resume rodada saudável", () => {
+    const r = describeRun({ refresh: { ok: true, recorded: 3, unchanged: 1, notFound: 0 }, discover: { ok: true, candidates: 12, methods: { Moda: "unavailable", TI: "search" }, categoriesUnmatched: ["Brinquedos"] }, score: { ok: true, evaluated: 2, skippedNoEvidence: 5 } });
+    expect(r.ok).toBe(true);
+    expect(r.lines.join(" ")).toMatch(/3 novo\(s\)/);
+    expect(r.lines.join(" ")).toMatch(/Sem acesso à busca\/destaques nas categorias: Moda/);
+    expect(r.lines.join(" ")).toMatch(/Brinquedos/);
+  });
+  it("não esconde falhas", () => {
+    const r = describeRun({ refresh: { ok: false, error: "Mercado Livre respondeu 403 em /items" }, discover: null, score: { ok: true, evaluated: 0, skippedNoEvidence: 0 } });
+    expect(r.ok).toBe(false);
+    expect(r.lines[0]).toContain("403");
+  });
+  it("avisa quando o worker rodou sem credenciais do ML", () => {
+    expect(describeRun({ mlCredentials: false, score: { ok: true, evaluated: 0, skippedNoEvidence: 1 } }).lines[0]).toMatch(/Sem credenciais/);
+  });
+});

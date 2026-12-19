@@ -1,0 +1,10 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "comissio-worker",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-09-02",
+  "compatibility_flags": ["nodejs_compat"],
+  // 10:00 UTC = 07:00 em Brasília (preços + descoberta + avaliação); 22:00 UTC = 19:00 (preços + avaliação).
+  "triggers": { "crons": ["0 10 * * *", "0 22 * * *"] }
+  // Segredos NÃO ficam aqui. Use: npx wrangler secret put NOME --config worker/wrangler.jsonc
+}

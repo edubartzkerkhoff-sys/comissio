@@ -29,6 +29,11 @@ Legenda: **Implementado** = código existe · **Testado** = testes automatizados
 | Central de aprovação: seleção e decisão em lote (só altera ofertas ainda pendentes), ordenação, filtro "desconto comprovado", bloqueio de oferta cujo preço mudou desde a avaliação, aviso ao aprovar sem desconto comprovado, detalhes da nota por componente e gráfico dos preços observados | ✅ | ✅ lógica (5) | ⚠️ layout conferido em captura com dados simulados; fluxo com dados reais não exercitado | Descartar em lote pede confirmação. |
 | Configurações: verificação das migrations no banco real | ✅ | ❌ | ❌ | Serve para validar o item de cima. |
 | Garimpo automático (conector do Mercado Livre) | ❌ | ❌ | ❌ | Bloqueado: ver "Spike". |
+| Migration 5 (funções do worker `service_*`, núcleo compartilhado de observação/avaliação, só service_role) | ✅ | ✅ 14 verificações SQL novas (inclui: navegador e anon recusados, isolamento entre usuários, refatoração não quebrou as funções do usuário) | ❌ | **Ainda não aplicada no Supabase real.** Depois de aplicar, Configurações → Verificar migrations mostra a linha 5. |
+| Conector do Mercado Livre (token, itens em lote, busca, destaques, categorias; retentativas, Retry-After, 401 renova token, mensagens sem segredo) | ✅ | ✅ com respostas simuladas (conversão de preço, parsers, cliente) | ❌ | **Nunca falou com o Mercado Livre real**: formato das respostas segue a documentação pública; ajustar no primeiro teste com credenciais. |
+| Worker automático (cron 07:00 e 19:00 de Brasília): atualizar preços, descobrir candidatos por categoria, avaliar produtos com histórico suficiente; nunca altera oferta aprovada | ✅ | ✅ lógica com banco e API simulados; empacotamento (wrangler --dry-run) ok | ❌ | **Não implantado.** Depende do app do ML aprovado, da conta Cloudflare e dos segredos. Adaptador Supabase (`worker/src/supabase-db.ts`) não testado contra banco real. Guia: `docs/WORKER.md`. |
+| Captura rápida por favorito do navegador (`/captura`): lê título/preço/imagem da página aberta ao clicar e pede conferência | ✅ | ✅ geração do código e leitura dos parâmetros | ❌ | Não testado em páginas reais do ML (seletores de preço podem precisar de ajuste; a política de segurança de conteúdo da página pode bloquear favoritos). |
+| Automação em Configurações (última rodada, falhas em texto simples) e verificação da migration 5 | ✅ | ✅ texto do resumo | ❌ | |
 | CI (GitHub Actions: typecheck, testes, build, testes SQL) | ✅ | ✅ | ✅ | Conferido via `gh run list` em 2026-12-19: as últimas 5 execuções em `main` terminaram com sucesso. |
 
 ## Spike da API do Mercado Livre
@@ -37,9 +42,9 @@ Legenda: **Implementado** = código existe · **Testado** = testes automatizados
 - **Pendente:** repetir o spike com credenciais após a aprovação.
 
 ## Testes realizados
-- `npm test` → **103/103** (25 motor + 13 app + 26 avaliação/preço/ID + 16 CSV/importações/link + 6 texto/validador + 4 relatórios + 8 tarefas do dia + 5 aprovação).
+- `npm test` → **128/128** (25 motor + 13 app + 26 avaliação/preço/ID + 16 CSV/importações/link + 6 texto/validador + 4 relatórios + 8 tarefas do dia + 5 aprovação + 19 conector/automação + 6 captura/status).
 - `npx tsc --noEmit` → sem erros · `npx vite build` → ok.
-- `npm run test:db` → **77/77** (migrations 1–4, RLS, fila de jobs, funções das migrations 3 e 4) em PostgreSQL 16 local com shim.
+- `npm run test:db` → **91/91** (migrations 1–5, RLS, fila de jobs, funções das migrations 3 e 4) em PostgreSQL 16 local com shim.
 - Smoke test do servidor: `/login`, `/`, `/garimpo`, `/canais`, `/logo.png` respondem 200.
 
 ## Ainda NÃO existe
@@ -64,6 +69,6 @@ Legenda: **Implementado** = código existe · **Testado** = testes automatizados
 7. Dependências npm: 0 vulnerabilidades no `npm install` de 2026-12-19; sem auditoria contínua.
 
 ## Próxima tarefa
-1. Usuário: aplicar no SQL Editor do Supabase, nesta ordem, `20261219000003_manual_product_entry.sql` e `20261219000004_sales_import_and_history_guard.sql`; depois conferir em Configurações → Verificar migrations (devem aparecer 9 linhas OK).
+1. Usuário: aplicar `supabase/migrations/20261219000005_service_automation_functions.sql` no SQL Editor; conferir em Configurações → Verificar migrations (10 linhas OK).
 2. Usuário: aguardar aprovação do app no Mercado Livre e repetir o spike com credenciais.
 3. Claude: conforme o resultado do spike, construir o conector de catálogo e o job de coleta de preços (`tick`) — ou o modo curadoria manual.
