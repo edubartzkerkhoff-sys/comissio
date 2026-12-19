@@ -28,7 +28,7 @@ Legenda: **Implementado** = código existe · **Testado** = testes automatizados
 - Aplicativo web (TanStack Start), login, painel, Central de Aprovação.
 - Qualquer conector (Mercado Livre, CSV, Telegram), worker `tick`, agendamento.
 - Motor de IA, publicação, redirecionador de cliques, importação financeira, relatórios.
-- RLS testada contra Supabase real; CI; repositório publicado no GitHub.
+- RLS testada contra Supabase real (projeto `comissio-dev` criado; migration ainda não aplicada); resultado do CI no GitHub ainda não conferido.
 - Painel de custos, rate limiting, alertas.
 
 ## Problemas conhecidos / riscos

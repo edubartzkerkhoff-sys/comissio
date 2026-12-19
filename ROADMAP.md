@@ -9,8 +9,8 @@ Regra de avanço: uma fase só é "concluída" quando houver código, testes pas
 - [x] Migration inicial com RLS, FKs compostas, fila de jobs
 - [x] Testes SQL de isolamento/integridade/fila
 - [x] Motor de pontuação determinístico + testes
-- [ ] Criar repositório no GitHub e publicar (depende da conta do usuário)
-- [ ] CI (testes TS + testes SQL) — após publicar
+- [x] Repositório no GitHub criado e publicado (edubartzkerkhoff-sys/comissio)
+- [x] CI (testes TS + testes SQL) configurado em .github/workflows/ci.yml — resultado a conferir na aba Actions
 **Conclusão:** `npm test` e `npm run test:db` verdes em CI.
 
 ### Fase 1 — App, autenticação e coleta de dados
