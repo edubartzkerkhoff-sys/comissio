@@ -11,13 +11,14 @@ Legenda: **Implementado** = código existe · **Testado** = testes automatizados
 | Motor de pontuação 0–100 (`src/lib/scoring`) | ✅ | ✅ | ❌ | 25 testes. Só dados sintéticos. |
 | Migration 1 (24 tabelas, RLS, FKs compostas, fila de jobs) | ✅ | ✅ | ✅ | Aplicada no Supabase real; verificação do usuário retornou 8/8 `true`. |
 | Migration 2 (canal público + mídia aprovada, status `rejected`, `clicks` diário) | ✅ | ✅ | ✅ | Verificação de Configurações no Supabase real: OK (print do usuário). |
-| Migration 3 (funções `register_price_observation` e `submit_offer_evaluation`, SECURITY DEFINER) | ✅ | ✅ | ❌ | 17 verificações SQL novas (63 no total). **Ainda não aplicada no Supabase real**: aplicar o arquivo e conferir em Configurações. |
+| Migration 3 (funções `register_price_observation` e `submit_offer_evaluation`, SECURITY DEFINER) | ✅ | ✅ | ⚠️ existência confirmada | 17 verificações SQL novas (63 no total). **Ainda não aplicada no Supabase real**: aplicar o arquivo e conferir em Configurações. |
 | Produtos: cadastro manual, novo preço (sempre com a data de agora, sem retroativo), avaliar oferta, remover | ✅ | ⚠️ funções puras (parser de preço, ID do ML, montagem do histórico) + SQL | ❌ | Telas nunca abertas por mim; dependem da migration 3 no banco real. |
 | Promoções: lista de ofertas com score, desconto comprovado e alertas | ✅ | ❌ | ❌ | |
-| Migration 4 (`import_sales` idempotente + trava de observações repetidas < 6 h) | ✅ | ✅ | ❌ | 14 verificações SQL novas (77 no total). **Ainda não aplicada no Supabase real.** |
+| Migration 4 (`import_sales` idempotente + trava de observações repetidas < 6 h) | ✅ | ✅ | ❌ | 14 verificações SQL novas (77 no total). Existência da função confirmada em Configurações (9/9 OK, print do usuário); fluxo completo ainda não exercitado. |
 | Importar produtos por CSV (colunas flexíveis pt/en, erros por linha) | ✅ | ✅ leitor/validador | ❌ | Tela nunca aberta por mim. |
 | Links de afiliados: conta (só apelido), fila de ofertas aprovadas, colar link do gerador oficial (valida https + domínio ML, bloqueia encurtadores externos; guarda o link sem alterar) | ✅ | ✅ validador | ❌ | Não verifico se o link é realmente seu/rastreável: isso só o painel do ML confirma. |
 | Publicações (fluxo assistido): texto determinístico só com fatos verificados (título, preço atual, desconto comprovado, link, aviso de publicidade), validador que recusa valor/porcentagem inventados, só canais públicos e aprovados, registro da publicação feita à mão | ✅ | ✅ gerador e validador (6) | ❌ | Sem IA e sem envio automático. Tela nunca aberta por mim. |
+| Relatórios (período 7/30/90 dias/tudo; por mês e por produto; taxa pedidos/cliques; status de comissão separados) + registro de cliques do painel por link e dia | ✅ | ✅ cálculo (4) | ❌ | Telas nunca abertas por mim. Por canal não é possível enquanto o relatório do painel não identificar a origem. |
 | Comissões: lançar venda, importar relatório CSV com conferência de colunas, status separados (em revisão / aprovada / paga / recusada) | ✅ | ✅ parser, status, datas | ❌ | **O formato real do CSV do painel do ML é desconhecido**; por isso a tela deixa você mapear as colunas e só aceita status que reconhece. Teste com um relatório real. |
 | App web: TanStack Start + React 19 + Tailwind, build para Cloudflare Workers | ✅ | ⚠️ | ❌ | `vite build` e `tsc` passam; servidor sobe e entrega todas as páginas (HTTP 200). **Interface nunca foi aberta em navegador por mim.** |
 | Login (Supabase Auth, e-mail e senha) e proteção das rotas | ✅ | ❌ | ✅ | Usuário entrou no app real em 2026-12-19; tela Configurações mostrou migrations 1 e 2 como OK (print do usuário). Sem teste automatizado de login. |
@@ -28,7 +29,7 @@ Legenda: **Implementado** = código existe · **Testado** = testes automatizados
 | Central de aprovação (aprovar, rejeitar, descartar) | ✅ | ❌ | ❌ | Vazia por não haver ofertas ainda. |
 | Configurações: verificação das migrations no banco real | ✅ | ❌ | ❌ | Serve para validar o item de cima. |
 | Garimpo automático (conector do Mercado Livre) | ❌ | ❌ | ❌ | Bloqueado: ver "Spike". |
-| CI (GitHub Actions: typecheck, testes, build, testes SQL) | ✅ | ❌ | ❌ | Resultado na aba Actions **ainda não conferido**. |
+| CI (GitHub Actions: typecheck, testes, build, testes SQL) | ✅ | ✅ | ✅ | Conferido via `gh run list` em 2026-12-19: as últimas 5 execuções em `main` terminaram com sucesso. |
 
 ## Spike da API do Mercado Livre
 - Executado pelo usuário em 2026-12-19, **sem credenciais**: busca, item, categorias e tendências retornaram **HTTP 403 "UNAUTHORIZED"**. Conclusão: a API não aceita chamadas sem token de aplicação.
@@ -36,7 +37,7 @@ Legenda: **Implementado** = código existe · **Testado** = testes automatizados
 - **Pendente:** repetir o spike com credenciais após a aprovação.
 
 ## Testes realizados
-- `npm test` → **86/86** (25 motor + 13 app + 26 avaliação/preço/ID do ML + 16 CSV/importações/link + 6 texto/validador).
+- `npm test` → **90/90** (25 motor + 13 app + 26 avaliação/preço/ID + 16 CSV/importações/link + 6 texto/validador + 4 relatórios).
 - `npx tsc --noEmit` → sem erros · `npx vite build` → ok.
 - `npm run test:db` → **77/77** (migrations 1–4, RLS, fila de jobs, funções das migrations 3 e 4) em PostgreSQL 16 local com shim.
 - Smoke test do servidor: `/login`, `/`, `/garimpo`, `/canais`, `/logo.png` respondem 200.

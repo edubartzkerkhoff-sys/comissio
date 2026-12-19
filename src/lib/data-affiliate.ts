@@ -351,3 +351,65 @@ export async function recordManualPublication(args: { offerId: string; channelId
   });
   if (res.error) throw res.error;
 }
+
+// ------------------------------ Cliques e relatórios -----------------------
+
+/** Cliques do dia informados pelo usuário (vêm do painel do afiliado). Um registro por link e dia: reenviar atualiza. */
+export async function saveDailyClicks(args: { linkId: string; productId: string; date: string; count: number }): Promise<void> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(args.date)) throw new Error("Data inválida.");
+  if (!Number.isInteger(args.count) || args.count < 0) throw new Error("Quantidade de cliques inválida.");
+  const sb = getSupabase();
+  const existing = check(
+    await sb.from("clicks").select("id").eq("affiliate_link_id", args.linkId).eq("stat_date", args.date).eq("source", "manual").limit(1),
+  ) as Array<{ id: number }>;
+  if (existing[0]) {
+    const res = await sb.from("clicks").update({ click_count: args.count }).eq("id", existing[0].id);
+    if (res.error) throw res.error;
+    return;
+  }
+  const res = await sb
+    .from("clicks")
+    .insert({ user_id: await currentUserId(), affiliate_link_id: args.linkId, stat_date: args.date, click_count: args.count, source: "manual" });
+  if (res.error) throw res.error;
+  void args.productId;
+}
+
+export interface ReportData {
+  sales: import("./report").ReportSale[];
+  clicks: import("./report").ReportClick[];
+  productTitles: Map<string, string>;
+}
+
+export async function loadReportData(): Promise<ReportData> {
+  const sb = getSupabase();
+  const sales = check(
+    await sb.from("sales").select("id,occurred_at,status,product_id").order("occurred_at", { ascending: false }).limit(5000),
+  ) as Array<{ id: string; occurred_at: string; status: string; product_id: string | null }>;
+  const comms: Array<{ sale_id: string; amount_cents: number; status: string }> = [];
+  for (let i = 0; i < sales.length; i += 100) {
+    const chunk = sales.slice(i, i + 100).map((s) => s.id);
+    comms.push(...(check(await sb.from("commissions").select("sale_id,amount_cents,status").in("sale_id", chunk)) as typeof comms));
+  }
+  const cBy = new Map(comms.map((c) => [c.sale_id, c]));
+  const links = check(await sb.from("affiliate_links").select("id,product_id").limit(5000)) as Array<{ id: string; product_id: string }>;
+  const prodOfLink = new Map(links.map((l) => [l.id, l.product_id]));
+  const rawClicks = check(
+    await sb.from("clicks").select("affiliate_link_id,product_id,stat_date,click_count").limit(20000),
+  ) as Array<{ affiliate_link_id: string | null; product_id: string | null; stat_date: string; click_count: number }>;
+  const products = check(await sb.from("products").select("id,title").limit(5000)) as Array<{ id: string; title: string }>;
+  return {
+    sales: sales.map((s) => ({
+      occurred_at: s.occurred_at,
+      status: s.status,
+      product_id: s.product_id,
+      commission_cents: cBy.get(s.id)?.amount_cents ?? 0,
+      commission_status: cBy.get(s.id)?.status ?? null,
+    })),
+    clicks: rawClicks.map((c) => ({
+      stat_date: c.stat_date,
+      click_count: c.click_count,
+      product_id: c.product_id ?? (c.affiliate_link_id ? (prodOfLink.get(c.affiliate_link_id) ?? null) : null),
+    })),
+    productTitles: new Map(products.map((p) => [p.id, p.title])),
+  };
+}

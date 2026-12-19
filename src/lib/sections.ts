@@ -7,12 +7,6 @@ export interface SectionInfo {
 }
 
 export const SECTIONS: Record<string, SectionInfo> = {
-  relatorios: {
-    title: "Relatórios",
-    phase: "Fase 5",
-    description: "Resultados por período, produto, categoria e canal.",
-    upcoming: ["Receita por período", "Melhor categoria, canal e produto", "Comparação entre períodos"],
-  },
   ia: {
     title: "Inteligência artificial",
     phase: "Fase 3",

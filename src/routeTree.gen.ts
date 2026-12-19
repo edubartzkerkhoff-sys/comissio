@@ -22,6 +22,7 @@ import { Route as AppLinksRouteImport } from './routes/_app/links'
 import { Route as AppProdutosRouteImport } from './routes/_app/produtos'
 import { Route as AppPromocoesRouteImport } from './routes/_app/promocoes'
 import { Route as AppPublicacoesRouteImport } from './routes/_app/publicacoes'
+import { Route as AppRelatoriosRouteImport } from './routes/_app/relatorios'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -87,6 +88,11 @@ const AppPublicacoesRoute = AppPublicacoesRouteImport.update({
   path: '/publicacoes',
   getParentRoute: () => AppRoute,
 } as any)
+const AppRelatoriosRoute = AppRelatoriosRouteImport.update({
+  id: '/relatorios',
+  path: '/relatorios',
+  getParentRoute: () => AppRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -101,6 +107,7 @@ export interface FileRoutesByFullPath {
   '/produtos': typeof AppProdutosRoute
   '/promocoes': typeof AppPromocoesRoute
   '/publicacoes': typeof AppPublicacoesRoute
+  '/relatorios': typeof AppRelatoriosRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
@@ -114,6 +121,7 @@ export interface FileRoutesByTo {
   '/produtos': typeof AppProdutosRoute
   '/promocoes': typeof AppPromocoesRoute
   '/publicacoes': typeof AppPublicacoesRoute
+  '/relatorios': typeof AppRelatoriosRoute
   '/': typeof AppIndexRoute
 }
 export interface FileRoutesById {
@@ -130,6 +138,7 @@ export interface FileRoutesById {
   '/_app/produtos': typeof AppProdutosRoute
   '/_app/promocoes': typeof AppPromocoesRoute
   '/_app/publicacoes': typeof AppPublicacoesRoute
+  '/_app/relatorios': typeof AppRelatoriosRoute
   '/_app/': typeof AppIndexRoute
 }
 export interface FileRouteTypes {
@@ -147,6 +156,7 @@ export interface FileRouteTypes {
     | '/produtos'
     | '/promocoes'
     | '/publicacoes'
+    | '/relatorios'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/login'
@@ -160,6 +170,7 @@ export interface FileRouteTypes {
     | '/produtos'
     | '/promocoes'
     | '/publicacoes'
+    | '/relatorios'
     | '/'
   id:
     | '__root__'
@@ -175,6 +186,7 @@ export interface FileRouteTypes {
     | '/_app/produtos'
     | '/_app/promocoes'
     | '/_app/publicacoes'
+    | '/_app/relatorios'
     | '/_app/'
   fileRoutesById: FileRoutesById
 }
@@ -276,6 +288,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPublicacoesRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/relatorios': {
+      id: '/_app/relatorios'
+      path: '/relatorios'
+      fullPath: '/relatorios'
+      preLoaderRoute: typeof AppRelatoriosRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
@@ -290,6 +309,7 @@ interface AppRouteChildren {
   AppProdutosRoute: typeof AppProdutosRoute
   AppPromocoesRoute: typeof AppPromocoesRoute
   AppPublicacoesRoute: typeof AppPublicacoesRoute
+  AppRelatoriosRoute: typeof AppRelatoriosRoute
   AppIndexRoute: typeof AppIndexRoute
 }
 
@@ -304,6 +324,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppProdutosRoute: AppProdutosRoute,
   AppPromocoesRoute: AppPromocoesRoute,
   AppPublicacoesRoute: AppPublicacoesRoute,
+  AppRelatoriosRoute: AppRelatoriosRoute,
   AppIndexRoute: AppIndexRoute,
 }
 

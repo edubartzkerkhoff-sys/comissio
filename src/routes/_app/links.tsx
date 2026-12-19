@@ -7,6 +7,7 @@ import {
   getAffiliateAccount,
   listLinkQueue,
   saveAffiliateAccount,
+  saveDailyClicks,
   setLinkStatus,
   type AffiliateAccount,
   type LinkQueueItem,
@@ -101,6 +102,38 @@ function AccountCard({
   );
 }
 
+function ClicksInput({ linkId, productId, onError }: { linkId: string; productId: string; onError: (m: string | null) => void }) {
+  const today = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10); // dia em Brasília
+  const [date, setDate] = useState(today);
+  const [count, setCount] = useState("");
+  const [saved, setSaved] = useState(false);
+  const [busy, setBusy] = useState(false);
+  async function save() {
+    const n = Number(count);
+    if (!Number.isInteger(n) || n < 0) return onError("Informe a quantidade de cliques (número inteiro).");
+    setBusy(true);
+    onError(null);
+    try {
+      await saveDailyClicks({ linkId, productId, date, count: n });
+      setSaved(true);
+      setCount("");
+    } catch (e) {
+      onError(friendlyError(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+      <span className="text-slate-600">Cliques do painel:</span>
+      <input type="date" className={`${inputClass} w-40`} value={date} onChange={(e) => { setDate(e.target.value); setSaved(false); }} />
+      <input className={`${inputClass} w-24`} value={count} onChange={(e) => { setCount(e.target.value); setSaved(false); }} inputMode="numeric" placeholder="Qtd." />
+      <Button variant="secondary" disabled={busy || !count.trim()} onClick={save}>Salvar cliques</Button>
+      {saved ? <span className="text-emerald-700">Salvo.</span> : null}
+    </div>
+  );
+}
+
 function LinkRow({
   item,
   account,
@@ -169,12 +202,16 @@ function LinkRow({
           <Button variant="secondary" onClick={() => mark("expired")} disabled={busy}>Marcar expirado</Button>
           <Button variant="danger" onClick={() => mark("invalid")} disabled={busy}>Link inválido</Button>
         </div>
-      ) : (
+      ) : null}
+      {item.link && item.link.status === "active" ? (
+        <ClicksInput linkId={item.link.id} productId={item.productId} onError={onError} />
+      ) : null}
+      {!(item.link && item.link.status === "active") ? (
         <div className="mt-3 flex flex-wrap gap-2">
           <input className={`${inputClass} flex-1`} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="Cole aqui o link gerado pelo Mercado Livre (https://meli.la/…)" />
           <Button disabled={busy || !url.trim()} onClick={save}>Salvar link</Button>
         </div>
-      )}
+      ) : null}
     </Card>
   );
 }
