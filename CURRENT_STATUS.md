@@ -17,6 +17,7 @@ Legenda: **Implementado** = código existe · **Testado** = testes automatizados
 | Migration 4 (`import_sales` idempotente + trava de observações repetidas < 6 h) | ✅ | ✅ | ❌ | 14 verificações SQL novas (77 no total). **Ainda não aplicada no Supabase real.** |
 | Importar produtos por CSV (colunas flexíveis pt/en, erros por linha) | ✅ | ✅ leitor/validador | ❌ | Tela nunca aberta por mim. |
 | Links de afiliados: conta (só apelido), fila de ofertas aprovadas, colar link do gerador oficial (valida https + domínio ML, bloqueia encurtadores externos; guarda o link sem alterar) | ✅ | ✅ validador | ❌ | Não verifico se o link é realmente seu/rastreável: isso só o painel do ML confirma. |
+| Publicações (fluxo assistido): texto determinístico só com fatos verificados (título, preço atual, desconto comprovado, link, aviso de publicidade), validador que recusa valor/porcentagem inventados, só canais públicos e aprovados, registro da publicação feita à mão | ✅ | ✅ gerador e validador (6) | ❌ | Sem IA e sem envio automático. Tela nunca aberta por mim. |
 | Comissões: lançar venda, importar relatório CSV com conferência de colunas, status separados (em revisão / aprovada / paga / recusada) | ✅ | ✅ parser, status, datas | ❌ | **O formato real do CSV do painel do ML é desconhecido**; por isso a tela deixa você mapear as colunas e só aceita status que reconhece. Teste com um relatório real. |
 | App web: TanStack Start + React 19 + Tailwind, build para Cloudflare Workers | ✅ | ⚠️ | ❌ | `vite build` e `tsc` passam; servidor sobe e entrega todas as páginas (HTTP 200). **Interface nunca foi aberta em navegador por mim.** |
 | Login (Supabase Auth, e-mail e senha) e proteção das rotas | ✅ | ❌ | ✅ | Usuário entrou no app real em 2026-12-19; tela Configurações mostrou migrations 1 e 2 como OK (print do usuário). Sem teste automatizado de login. |
@@ -35,7 +36,7 @@ Legenda: **Implementado** = código existe · **Testado** = testes automatizados
 - **Pendente:** repetir o spike com credenciais após a aprovação.
 
 ## Testes realizados
-- `npm test` → **80/80** (25 motor + 13 app + 26 avaliação/preço/ID do ML + 16 CSV/importações/validação de link).
+- `npm test` → **86/86** (25 motor + 13 app + 26 avaliação/preço/ID do ML + 16 CSV/importações/link + 6 texto/validador).
 - `npx tsc --noEmit` → sem erros · `npx vite build` → ok.
 - `npm run test:db` → **77/77** (migrations 1–4, RLS, fila de jobs, funções das migrations 3 e 4) em PostgreSQL 16 local com shim.
 - Smoke test do servidor: `/login`, `/`, `/garimpo`, `/canais`, `/logo.png` respondem 200.

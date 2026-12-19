@@ -21,6 +21,7 @@ import { Route as AppGarimpoRouteImport } from './routes/_app/garimpo'
 import { Route as AppLinksRouteImport } from './routes/_app/links'
 import { Route as AppProdutosRouteImport } from './routes/_app/produtos'
 import { Route as AppPromocoesRouteImport } from './routes/_app/promocoes'
+import { Route as AppPublicacoesRouteImport } from './routes/_app/publicacoes'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -81,6 +82,11 @@ const AppPromocoesRoute = AppPromocoesRouteImport.update({
   path: '/promocoes',
   getParentRoute: () => AppRoute,
 } as any)
+const AppPublicacoesRoute = AppPublicacoesRouteImport.update({
+  id: '/publicacoes',
+  path: '/publicacoes',
+  getParentRoute: () => AppRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -94,6 +100,7 @@ export interface FileRoutesByFullPath {
   '/links': typeof AppLinksRoute
   '/produtos': typeof AppProdutosRoute
   '/promocoes': typeof AppPromocoesRoute
+  '/publicacoes': typeof AppPublicacoesRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
@@ -106,6 +113,7 @@ export interface FileRoutesByTo {
   '/links': typeof AppLinksRoute
   '/produtos': typeof AppProdutosRoute
   '/promocoes': typeof AppPromocoesRoute
+  '/publicacoes': typeof AppPublicacoesRoute
   '/': typeof AppIndexRoute
 }
 export interface FileRoutesById {
@@ -121,6 +129,7 @@ export interface FileRoutesById {
   '/_app/links': typeof AppLinksRoute
   '/_app/produtos': typeof AppProdutosRoute
   '/_app/promocoes': typeof AppPromocoesRoute
+  '/_app/publicacoes': typeof AppPublicacoesRoute
   '/_app/': typeof AppIndexRoute
 }
 export interface FileRouteTypes {
@@ -137,6 +146,7 @@ export interface FileRouteTypes {
     | '/links'
     | '/produtos'
     | '/promocoes'
+    | '/publicacoes'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/login'
@@ -149,6 +159,7 @@ export interface FileRouteTypes {
     | '/links'
     | '/produtos'
     | '/promocoes'
+    | '/publicacoes'
     | '/'
   id:
     | '__root__'
@@ -163,6 +174,7 @@ export interface FileRouteTypes {
     | '/_app/links'
     | '/_app/produtos'
     | '/_app/promocoes'
+    | '/_app/publicacoes'
     | '/_app/'
   fileRoutesById: FileRoutesById
 }
@@ -257,6 +269,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPromocoesRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/publicacoes': {
+      id: '/_app/publicacoes'
+      path: '/publicacoes'
+      fullPath: '/publicacoes'
+      preLoaderRoute: typeof AppPublicacoesRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
@@ -270,6 +289,7 @@ interface AppRouteChildren {
   AppLinksRoute: typeof AppLinksRoute
   AppProdutosRoute: typeof AppProdutosRoute
   AppPromocoesRoute: typeof AppPromocoesRoute
+  AppPublicacoesRoute: typeof AppPublicacoesRoute
   AppIndexRoute: typeof AppIndexRoute
 }
 
@@ -283,6 +303,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppLinksRoute: AppLinksRoute,
   AppProdutosRoute: AppProdutosRoute,
   AppPromocoesRoute: AppPromocoesRoute,
+  AppPublicacoesRoute: AppPublicacoesRoute,
   AppIndexRoute: AppIndexRoute,
 }
 

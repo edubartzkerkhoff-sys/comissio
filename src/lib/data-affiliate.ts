@@ -236,3 +236,118 @@ export async function importProducts(
   out.unknownCategories = [...unknown];
   return out;
 }
+
+// ------------------------------- Publicações -------------------------------
+
+export interface PublishableOffer {
+  offerId: string;
+  productId: string;
+  title: string;
+  priceCents: number;
+  productPriceCents: number | null;
+  verifiedDiscountPct: number | null;
+  referencePriceCents: number | null;
+  linkId: string;
+  affiliateUrl: string;
+}
+
+/** Ofertas aprovadas que já têm link ativo (prontas para divulgar). */
+export async function listPublishable(): Promise<PublishableOffer[]> {
+  const sb = getSupabase();
+  const offers = check(
+    await sb
+      .from("offers")
+      .select("id,product_id,price_cents,reference_price_cents,verified_discount_pct")
+      .in("status", ["approved", "queued"])
+      .order("latest_score", { ascending: false, nullsFirst: false })
+      .limit(200),
+  ) as Array<{ id: string; product_id: string; price_cents: number; reference_price_cents: number | null; verified_discount_pct: number | null }>;
+  if (offers.length === 0) return [];
+  const ids = [...new Set(offers.map((o) => o.product_id))];
+  const products = check(await sb.from("products").select("id,title,current_price_cents").in("id", ids)) as Array<{
+    id: string;
+    title: string;
+    current_price_cents: number | null;
+  }>;
+  const links = check(
+    await sb
+      .from("affiliate_links")
+      .select("id,product_id,affiliate_url")
+      .in("product_id", ids)
+      .eq("status", "active")
+      .order("created_at", { ascending: false }),
+  ) as Array<{ id: string; product_id: string; affiliate_url: string }>;
+  const pById = new Map(products.map((p) => [p.id, p]));
+  const lBy = new Map<string, { id: string; affiliate_url: string }>();
+  for (const l of links) if (!lBy.has(l.product_id)) lBy.set(l.product_id, l);
+  const out: PublishableOffer[] = [];
+  for (const o of offers) {
+    const l = lBy.get(o.product_id);
+    const p = pById.get(o.product_id);
+    if (!l || !p) continue;
+    out.push({
+      offerId: o.id,
+      productId: o.product_id,
+      title: p.title,
+      priceCents: o.price_cents,
+      productPriceCents: p.current_price_cents,
+      verifiedDiscountPct: o.verified_discount_pct === null ? null : Number(o.verified_discount_pct),
+      referencePriceCents: o.reference_price_cents,
+      linkId: l.id,
+      affiliateUrl: l.affiliate_url,
+    });
+  }
+  return out;
+}
+
+export interface PublicationItem {
+  id: string;
+  title: string;
+  channelName: string;
+  status: string;
+  published_at: string | null;
+  created_at: string;
+}
+
+export async function listPublications(): Promise<PublicationItem[]> {
+  const sb = getSupabase();
+  const pubs = check(
+    await sb
+      .from("publications")
+      .select("id,offer_id,channel_id,status,published_at,created_at")
+      .order("created_at", { ascending: false })
+      .limit(100),
+  ) as Array<{ id: string; offer_id: string; channel_id: string; status: string; published_at: string | null; created_at: string }>;
+  if (pubs.length === 0) return [];
+  const channels = check(await sb.from("channels").select("id,name").in("id", [...new Set(pubs.map((p) => p.channel_id))])) as Array<{ id: string; name: string }>;
+  const offers = check(await sb.from("offers").select("id,product_id").in("id", [...new Set(pubs.map((p) => p.offer_id))])) as Array<{ id: string; product_id: string }>;
+  const products = check(await sb.from("products").select("id,title").in("id", [...new Set(offers.map((o) => o.product_id))])) as Array<{ id: string; title: string }>;
+  const chName = new Map(channels.map((c) => [c.id, c.name]));
+  const prodOfOffer = new Map(offers.map((o) => [o.id, o.product_id]));
+  const title = new Map(products.map((p) => [p.id, p.title]));
+  return pubs.map((p) => ({
+    id: p.id,
+    title: title.get(prodOfOffer.get(p.offer_id) ?? "") ?? "Produto",
+    channelName: chName.get(p.channel_id) ?? "Canal",
+    status: p.status,
+    published_at: p.published_at,
+    created_at: p.created_at,
+  }));
+}
+
+/**
+ * Registra uma divulgação FEITA MANUALMENTE pelo usuário (fluxo assistido). O banco recusa canal
+ * não público/sem mídia aprovada e a mesma oferta duas vezes no mesmo canal.
+ */
+export async function recordManualPublication(args: { offerId: string; channelId: string; linkId: string; content: string }): Promise<void> {
+  const res = await getSupabase().from("publications").insert({
+    user_id: await currentUserId(),
+    offer_id: args.offerId,
+    channel_id: args.channelId,
+    affiliate_link_id: args.linkId,
+    content: args.content,
+    status: "published",
+    published_at: new Date().toISOString(),
+  });
+  if (res.error) throw res.error;
+}

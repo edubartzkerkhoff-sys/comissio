@@ -7,12 +7,6 @@ export interface SectionInfo {
 }
 
 export const SECTIONS: Record<string, SectionInfo> = {
-  publicacoes: {
-    title: "Publicações",
-    phase: "Fase 4",
-    description: "Fila, agenda e histórico de publicações, somente em canais públicos e com mídia aprovada.",
-    upcoming: ["Fila e agendamento", "Histórico e erros", "Fluxo assistido para canais sem API"],
-  },
   relatorios: {
     title: "Relatórios",
     phase: "Fase 5",
