@@ -49,5 +49,14 @@ Mapeamento de status do painel → banco: Em revisão = `pending` · Aprovada = 
 | App de desenvolvedor ML (App ID/Secret) | Spike | Pendente |
 | Chave de LLM com teto de gasto | Fase 3 | Pendente |
 | Bot do Telegram + canal **público** aprovado como mídia | Fase 4 | Pendente |
+| Conta no Programa de Afiliados da **Shopee** (cadastro, perfil/canal público, e-mail de aprovação) | Shopee | Pendente (usuário ainda não tem canal nem cadastro) |
+| Exemplo de link de afiliado gerado pela Shopee + página de um produto | Ajustar validação e captura da Shopee | Pendente |
 
 Segredos nunca entram no repositório: ver `.env.example`.
+
+
+## Shopee: o que NÃO está verificado
+- Domínio exato do link de afiliado gerado pelo programa (o código aceita shopee.com.br, s.shopee.com.br, shope.ee, shp.ee; ajustar em `src/lib/affiliate-url.ts`).
+- Regras do programa sobre divulgação em grupos, aviso de publicidade e uso de encurtadores (aplicamos as mesmas proteções do ML por precaução).
+- Existência de API oficial de afiliados no Brasil; formato do relatório de comissões; estrutura da página do produto para o favorito.
+- TikTok Shop: fora do escopo por enquanto (exige perfil com seguidores e divulga por vídeo/live; as fontes divergem no mínimo de seguidores).

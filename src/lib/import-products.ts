@@ -1,5 +1,5 @@
 import { findColumn } from "./csv";
-import { extractMlItemId } from "./ml-url";
+import { extractProductRef } from "./marketplace";
 import { parseBRLToCents } from "./money";
 import { slugify } from "./slug";
 
@@ -72,7 +72,7 @@ export function parseProductRows(table: string[][]): ProductImportResult {
     const sold = intOrNull(cell(col.sold));
     if (Number.isNaN(ratingCount) || Number.isNaN(sold)) return void errors.push({ line, message: "Quantidade inválida." });
     const link = cell(col.link);
-    const externalId = extractMlItemId(link) ?? extractMlItemId(title) ?? `manual-${slugify(title)}`;
+    const externalId = extractProductRef(link)?.externalId ?? extractProductRef(title)?.externalId ?? `manual-${slugify(title)}`;
     if (seen.has(externalId)) return void errors.push({ line, message: "Produto repetido na planilha (ignorado)." });
     seen.add(externalId);
     const av = cell(col.available).toLowerCase();

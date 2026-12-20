@@ -4,6 +4,8 @@ import { Badge, Button, Card, EmptyState, ErrorBox, Loading, PageHeader, inputCl
 import { COMPONENT_LABELS, isStaleOffer, selectable, sortOffers, sparkline, summarizeSelection, type SortKey } from "@/lib/approval";
 import { listPendingOffers, setOffersStatus, type PendingOffer } from "@/lib/data";
 import { flagLabel } from "@/lib/evaluation";
+import { MarketplaceBadge } from "@/components/marketplace-badge";
+import { marketplaceOfExternalId } from "@/lib/marketplace";
 import { friendlyError } from "@/lib/errors";
 import { formatBRL } from "@/lib/money";
 import { useAsync } from "@/lib/use-async";
@@ -166,6 +168,7 @@ function OfferCard({
             {o.verified_discount_pct !== null ? ` · ${String(o.verified_discount_pct).replace(".", ",")}% abaixo da mediana histórica` : " · sem desconto comprovado"}
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
+            {o.product && marketplaceOfExternalId(o.product.external_id) ? <MarketplaceBadge marketplace={marketplaceOfExternalId(o.product.external_id) as "mercadolivre" | "shopee"} /> : null}
             <Badge tone={scoreTone(o.latest_score)}>{o.latest_score === null ? "Sem pontuação" : `${o.latest_score}/100`}</Badge>
             {stale ? <Badge tone="red">Preço mudou: avalie de novo</Badge> : null}
             {o.flags.includes("manual_curation") ? <Badge tone="slate">Curadoria manual</Badge> : null}

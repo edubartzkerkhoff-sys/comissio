@@ -37,6 +37,7 @@ Legenda: **Implementado** = código existe · **Testado** = testes automatizados
 | Curadoria manual (“Enviar à aprovação mesmo assim”): decisão explícita do usuário leva à aprovação uma oferta abaixo da nota 60 (produto disponível); nota real, avisos e marca “Curadoria manual” ficam gravados; o texto só cita desconto se o histórico provar | ✅ | ✅ regra no banco (96 checks) + rótulo + texto sem desconto | ❌ | Se o worker reavaliar o produto depois, a oferta pode voltar para “pontuada” (comportamento atual da função). |
 | Preços de hoje em Produtos: fila dos produtos sem registro há mais de 20 h, com “Registrar” e “Continua igual” | ✅ | ❌ sem teste automatizado de tela (conferido por captura com dados simulados) | ❌ | — |
 | Texto do post cita o “de/por” do anúncio, atribuído (“informado pelo anúncio”), com % calculado em código; “desconto comprovado” continua só com histórico; o validador recusa valores/porcentagens fora dos dados | ✅ | ✅ 5 testes | ❌ | O preço “de” é do vendedor e pode ser inflado: a decisão de citá-lo é do usuário (pode editar o texto antes de publicar). |
+| Suporte a duas lojas (Mercado Livre e Shopee): reconhece o produto pelo link (MLB… ou -i.LOJA.ITEM), valida o link de afiliado por loja (domínios da Shopee: shopee.com.br, s.shopee.com.br, shope.ee, shp.ee), conta de afiliado separada por loja, selo da loja em Produtos/Aprovação/Links, lote aceita links das duas lojas. Migration 6 libera a conta da Shopee | ✅ | ✅ 12 testes de app + 3 checks de banco (migration 6 em PostgreSQL local) | ❌ | **Nada foi testado com a Shopee real.** Não sei o formato exato do link de afiliado gerado pela Shopee nem a estrutura da página do produto (o favorito só tenta dados estruturados/meta tags; o que faltar vira campo manual). Não há API da Shopee confirmada para o Brasil; o fluxo é manual, como no ML. Importação de relatório de comissões da Shopee: não existe (formato desconhecido). **A migration 6 precisa ser aplicada no Supabase.** |
 | Automação em Configurações (última rodada, falhas em texto simples) e verificação da migration 5 | ✅ | ✅ texto do resumo | ❌ | |
 | CI (GitHub Actions: typecheck, testes, build, testes SQL) | ✅ | ✅ | ✅ | Conferido via `gh run list` em 2026-12-19: as últimas 5 execuções em `main` terminaram com sucesso. |
 
@@ -46,9 +47,9 @@ Legenda: **Implementado** = código existe · **Testado** = testes automatizados
 - **Pendente:** repetir o spike com credenciais após a aprovação.
 
 ## Testes realizados
-- `npm test` → **143/143** (25 motor + 13 app + 26 avaliação/preço/ID + 16 CSV/importações/link + 6 texto/validador + 4 relatórios + 8 tarefas do dia + 5 aprovação + 19 conector/automação + 6 captura/status + 10 cadastro em lote/curadoria + 5 captura ampliada/preço “de”).
+- `npm test` → **153/153** (25 motor + 13 app + 26 avaliação/preço/ID + 16 CSV/importações/link + 6 texto/validador + 4 relatórios + 8 tarefas do dia + 5 aprovação + 19 conector/automação + 6 captura/status + 10 cadastro em lote/curadoria + 5 captura ampliada/preço “de” + 10 título/lojas).
 - `npx tsc --noEmit` → sem erros · `npx vite build` → ok.
-- `npm run test:db` → **96/96** (migrations 1–5, RLS, fila de jobs, funções das migrations 3 e 4, curadoria manual) em PostgreSQL 16 local com shim.
+- `npm run test:db` → **99/99** (migrations 1–6, RLS, fila de jobs, funções das migrations 3 e 4, curadoria manual) em PostgreSQL 16 local com shim.
 - Smoke test do servidor: `/login`, `/`, `/garimpo`, `/canais`, `/logo.png` respondem 200.
 
 ## Ainda NÃO existe

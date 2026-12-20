@@ -6,7 +6,7 @@ import { evaluateAndSubmit, listCategories, registerObservation } from "@/lib/da
 import { listedDiscountPct } from "@/lib/copy";
 import { friendlyError } from "@/lib/errors";
 import { formatBRL, parseBRLToCents } from "@/lib/money";
-import { extractMlItemId } from "@/lib/ml-url";
+import { extractProductRef } from "@/lib/marketplace";
 import { slugify } from "@/lib/slug";
 import { useAsync } from "@/lib/use-async";
 
@@ -48,7 +48,7 @@ function CapturePage() {
     setBusy(true);
     try {
       const productId = await registerObservation({
-        externalId: extractMlItemId(init.link) ?? `manual-${slugify(title)}`,
+        externalId: extractProductRef(init.link)?.externalId ?? `manual-${slugify(title)}`,
         title: title.trim(),
         priceCents: cents,
         available: init.available,

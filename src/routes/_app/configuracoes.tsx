@@ -81,7 +81,7 @@ function SettingsPage() {
               ))}
             </ul>
           ) : (
-            <p className="mt-3 text-sm text-slate-500">Clique para conferir se as migrations (1 a 5) estão aplicadas neste banco.</p>
+            <p className="mt-3 text-sm text-slate-500">Clique para conferir se as migrations (1 a 5) estão aplicadas neste banco. A migration 6 (conta da Shopee) não tem verificação aqui: o app avisa ao salvar a conta, se faltar.</p>
           )}
         </Card>
 

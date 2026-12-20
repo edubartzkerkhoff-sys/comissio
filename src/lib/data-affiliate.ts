@@ -1,6 +1,7 @@
 import { registerObservation } from "./data";
 import type { ParsedProductRow } from "./import-products";
 import type { SaleRow } from "./import-sales";
+import { marketplaceOfExternalId, type Marketplace } from "./marketplace";
 import { getSupabase } from "./supabase";
 
 function check<T>(res: { data: T | null; error: unknown }): T {
@@ -24,16 +25,25 @@ export interface AffiliateAccount {
   status: "active" | "paused" | "revoked";
 }
 
-export async function getAffiliateAccount(): Promise<AffiliateAccount | null> {
+export async function getAffiliateAccount(program: Marketplace = "mercadolivre"): Promise<AffiliateAccount | null> {
   const rows = check(
-    await getSupabase().from("affiliate_accounts").select("id,affiliate_tag,status").eq("program", "mercadolivre").limit(1),
+    await getSupabase().from("affiliate_accounts").select("id,affiliate_tag,status").eq("program", program).limit(1),
   ) as AffiliateAccount[];
   return rows[0] ?? null;
 }
 
+/** Uma conta de afiliado por marketplace. */
+export async function listAffiliateAccounts(): Promise<Record<Marketplace, AffiliateAccount | null>> {
+  const rows = check(
+    await getSupabase().from("affiliate_accounts").select("id,affiliate_tag,status,program"),
+  ) as Array<AffiliateAccount & { program: string }>;
+  const by = (p: Marketplace) => rows.find((r) => r.program === p) ?? null;
+  return { mercadolivre: by("mercadolivre"), shopee: by("shopee") };
+}
+
 /** `affiliate_tag` é só a identificação pública (apelido/ID de afiliado). Nenhuma senha ou token entra aqui. */
-export async function saveAffiliateAccount(tag: string): Promise<void> {
-  const existing = await getAffiliateAccount();
+export async function saveAffiliateAccount(tag: string, program: Marketplace = "mercadolivre"): Promise<void> {
+  const existing = await getAffiliateAccount(program);
   const sb = getSupabase();
   if (existing) {
     const res = await sb.from("affiliate_accounts").update({ affiliate_tag: tag.trim(), status: "active" }).eq("id", existing.id);
@@ -42,8 +52,13 @@ export async function saveAffiliateAccount(tag: string): Promise<void> {
   }
   const res = await sb
     .from("affiliate_accounts")
-    .insert({ user_id: await currentUserId(), program: "mercadolivre", affiliate_tag: tag.trim(), status: "active" });
-  if (res.error) throw res.error;
+    .insert({ user_id: await currentUserId(), program, affiliate_tag: tag.trim(), status: "active" });
+  if (res.error) {
+    if (res.error.code === "23514" && program !== "mercadolivre") {
+      throw new Error("Falta aplicar a migration 6 (20261220000006_shopee_program.sql) no Supabase para cadastrar a conta da Shopee.");
+    }
+    throw res.error;
+  }
 }
 
 // ------------------------------ Links de afiliado --------------------------
@@ -53,6 +68,8 @@ export interface LinkQueueItem {
   productId: string;
   title: string;
   permalink: string | null;
+  /** Loja do produto (pelo código); null quando o produto foi digitado sem código. */
+  marketplace: Marketplace | null;
   priceCents: number;
   score: number | null;
   link: { id: string; affiliate_url: string; status: string } | null;
@@ -71,10 +88,11 @@ export async function listLinkQueue(): Promise<LinkQueueItem[]> {
   ) as Array<{ id: string; product_id: string; price_cents: number; latest_score: number | null }>;
   if (offers.length === 0) return [];
   const ids = [...new Set(offers.map((o) => o.product_id))];
-  const products = check(await sb.from("products").select("id,title,permalink").in("id", ids)) as Array<{
+  const products = check(await sb.from("products").select("id,title,permalink,external_id").in("id", ids)) as Array<{
     id: string;
     title: string;
     permalink: string | null;
+    external_id: string;
   }>;
   const links = check(
     await sb
@@ -92,6 +110,7 @@ export async function listLinkQueue(): Promise<LinkQueueItem[]> {
     productId: o.product_id,
     title: pById.get(o.product_id)?.title ?? "Produto não encontrado",
     permalink: pById.get(o.product_id)?.permalink ?? null,
+    marketplace: marketplaceOfExternalId(pById.get(o.product_id)?.external_id ?? ""),
     priceCents: o.price_cents,
     score: o.latest_score,
     link: lByProduct.get(o.product_id) ?? null,

@@ -366,6 +366,12 @@ select t.expect_int('nota 38 sem override fica só pontuada', 'authenticated', '
   $q$select count(*) from (select public.submit_offer_evaluation(p_product_id => (select id from public.products where external_id = 'MANUAL-78'), p_score => 38, p_band_key => 'weak', p_components => '{}'::jsonb, p_flags => '{}', p_reference_price_cents => null, p_verified_discount_pct => null)) s$q$, 1);
 select t.expect_int('MANUAL-78 ficou scored', 'postgres', null,
   $q$select count(*) from public.offers o join public.products p on p.id = o.product_id where p.external_id = 'MANUAL-78' and o.status = 'scored'$q$, 1);
+select t.expect_int('migration 6: usuário cadastra conta de afiliado da Shopee', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  $q$with i as (insert into public.affiliate_accounts (user_id, program, affiliate_tag) values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'shopee', 'meu-apelido-shopee') returning 1) select count(*) from i$q$, 1);
+select t.expect_error('migration 6: programa desconhecido continua recusado', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  $q$insert into public.affiliate_accounts (user_id, program, affiliate_tag) values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'amazon', 'x')$q$, '23514');
+select t.expect_error('migration 6: mesma conta Shopee duplicada é recusada', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  $q$insert into public.affiliate_accounts (user_id, program, affiliate_tag) values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'shopee', 'meu-apelido-shopee')$q$, '23505');
 
 do $$ begin raise notice '=== TODOS OS TESTES DE BANCO PASSARAM ==='; end $$;
 

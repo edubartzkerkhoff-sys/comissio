@@ -1,5 +1,5 @@
 import type { ParsedProductRow } from "./import-products";
-import { extractMlItemId } from "./ml-url";
+import { extractProductRef, titleFromProductUrl } from "./marketplace";
 import { parseBRLToCents } from "./money";
 import { slugify } from "./slug";
 
@@ -17,31 +17,13 @@ const URL_RE = /https?:\/\/[^\s;|]+/i;
 const PRICE_END = /^(.*?)[\s;|]*(?:R\$\s*)?(\d[\d.]*(?:,\d{1,2})?)$/;
 const PRICE_START = /^(?:R\$\s*)?(\d[\d.]*(?:,\d{1,2})?)[\s;|]+(.+)$/;
 
-/** Tenta ler um título legível do endereço do anúncio (ex.: …/MLB-123-notebook-lenovo-slim-_JM). */
-export function titleFromMlUrl(url: string): string | null {
-  let path: string;
-  try {
-    path = decodeURIComponent(new URL(url).pathname);
-  } catch {
-    return null;
-  }
-  let slug: string | null = null;
-  const a = /MLB-?\d+-(.+?)-?_JM/i.exec(path);
-  if (a) slug = a[1] as string;
-  else {
-    const b = /^\/([^/]+)\/p\/MLB/i.exec(path);
-    if (b) slug = b[1] as string;
-  }
-  if (!slug) return null;
-  const words = slug.replace(/[-_]+/g, " ").trim();
-  if (words.length < 3) return null;
-  return words.charAt(0).toUpperCase() + words.slice(1);
-}
+export { titleFromMlUrl } from "./marketplace";
 
 /**
  * Lê várias linhas coladas de uma vez. Cada linha: link do anúncio, preço e (opcional) título,
  * separados por “;”, “|”, tabulação ou espaço. Exemplos:
  *   https://produto.mercadolivre.com.br/MLB-123456789-fone-bluetooth-_JM ; 89,90
+ *   https://shopee.com.br/Fone-Bluetooth-i.123456.7890123 ; 49,90
  *   Fone Bluetooth X ; 89,90 ; https://produto.mercadolivre.com.br/MLB-123456789-x-_JM
  * Nada é buscado na internet: o preço e o título vêm do que você colou.
  */
@@ -81,12 +63,13 @@ export function parseBulkLines(text: string): BulkResult {
     const price = parseBRLToCents(priceTxt);
     if (price === null) return void errors.push({ line, message: `Preço inválido: “${priceTxt}”.` });
 
-    if (link && !extractMlItemId(link)) {
-      return void errors.push({ line, message: "Esse link não é de um anúncio (falta o código MLB). Link de afiliado ou encurtado não serve aqui; use o endereço do anúncio." });
+    const linkRef = link ? extractProductRef(link) : null;
+    if (link && !linkRef) {
+      return void errors.push({ line, message: "Esse link não é de um anúncio do Mercado Livre ou da Shopee (falta o código do produto). Link de afiliado ou encurtado não serve aqui; use o endereço do anúncio." });
     }
     let titleFromLink = false;
     if (!title && link) {
-      const t = titleFromMlUrl(link);
+      const t = titleFromProductUrl(link);
       if (t) {
         title = t;
         titleFromLink = true;
@@ -94,7 +77,7 @@ export function parseBulkLines(text: string): BulkResult {
     }
     if (!title) return void errors.push({ line, message: "Sem título. Escreva o nome do produto na linha." });
 
-    const externalId = (link && extractMlItemId(link)) || extractMlItemId(title) || `manual-${slugify(title)}`;
+    const externalId = linkRef?.externalId ?? extractProductRef(title)?.externalId ?? `manual-${slugify(title)}`;
     if (seen.has(externalId)) return void errors.push({ line, message: "Produto repetido nesta lista (ignorado)." });
     seen.add(externalId);
     rows.push({

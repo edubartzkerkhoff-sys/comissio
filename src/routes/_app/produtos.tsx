@@ -16,9 +16,11 @@ import {
 import { flagLabel } from "@/lib/evaluation";
 import { friendlyError } from "@/lib/errors";
 import { formatBRL, parseBRLToCents } from "@/lib/money";
-import { extractMlItemId } from "@/lib/ml-url";
+import { extractProductRef } from "@/lib/marketplace";
 import type { ScoreResult } from "@/lib/scoring";
 import { slugify } from "@/lib/slug";
+import { MarketplaceBadge } from "@/components/marketplace-badge";
+import { marketplaceOfExternalId } from "@/lib/marketplace";
 import { useAsync } from "@/lib/use-async";
 
 export const Route = createFileRoute("/_app/produtos")({ component: ProductsPage });
@@ -137,7 +139,7 @@ function NewProductForm({
     const sold = f.sold.trim() ? Number(f.sold) : null;
     for (const n of [ratingCount, sold]) if (n !== null && (!Number.isInteger(n) || n < 0)) return onError("Quantidades devem ser números inteiros.");
 
-    const externalId = extractMlItemId(f.link) ?? extractMlItemId(f.title) ?? `manual-${slugify(f.title)}`;
+    const externalId = extractProductRef(f.link)?.externalId ?? extractProductRef(f.title)?.externalId ?? `manual-${slugify(f.title)}`;
     setBusy(true);
     try {
       await registerObservation({
@@ -172,8 +174,8 @@ function NewProductForm({
       <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
         <label className="sm:col-span-2 text-sm">
           <span className="font-medium text-slate-700">Link do anúncio (opcional)</span>
-          <input className={inputClass} value={f.link} onChange={(e) => set("link", e.target.value)} placeholder="https://produto.mercadolivre.com.br/MLB-…" />
-          <span className="text-xs text-slate-500">Se o link tiver o código MLB…, ele identifica o produto e permite registrar novos preços depois.</span>
+          <input className={inputClass} value={f.link} onChange={(e) => set("link", e.target.value)} placeholder="https://produto.mercadolivre.com.br/MLB-… ou https://shopee.com.br/…-i.123.456" />
+          <span className="text-xs text-slate-500">Se o link tiver o código do produto (MLB… no Mercado Livre, -i.NÚMERO.NÚMERO na Shopee), ele identifica o produto e permite registrar novos preços depois.</span>
         </label>
         <label className="sm:col-span-2 text-sm">
           <span className="font-medium text-slate-700">Título *</span>
@@ -331,6 +333,7 @@ function ProductCard({
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
             <Badge tone={p.available ? "green" : "red"}>{p.available ? "Disponível" : "Indisponível"}</Badge>
+            {marketplaceOfExternalId(p.external_id) ? <MarketplaceBadge marketplace={marketplaceOfExternalId(p.external_id) as "mercadolivre" | "shopee"} /> : null}
           </div>
           <div className="mt-3 max-w-xs"><EvidenceMeter {...evidenceFromStats(p.observations, p.first_observed_at)} /></div>
         </div>

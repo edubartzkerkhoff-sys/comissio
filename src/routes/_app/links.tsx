@@ -2,9 +2,11 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { Badge, Button, Card, EmptyState, ErrorBox, Loading, PageHeader, inputClass } from "@/components/ui";
 import { checkAffiliateUrl } from "@/lib/affiliate-url";
+import { MARKETPLACES, MARKETPLACE_ORDER, type Marketplace } from "@/lib/marketplace";
+import { MarketplaceBadge } from "@/components/marketplace-badge";
 import {
   addAffiliateLink,
-  getAffiliateAccount,
+  listAffiliateAccounts,
   listLinkQueue,
   saveAffiliateAccount,
   saveDailyClicks,
@@ -19,7 +21,7 @@ import { useAsync } from "@/lib/use-async";
 export const Route = createFileRoute("/_app/links")({ component: LinksPage });
 
 function LinksPage() {
-  const account = useAsync<AffiliateAccount | null>(getAffiliateAccount);
+  const accounts = useAsync<Record<Marketplace, AffiliateAccount | null>>(listAffiliateAccounts);
   const queue = useAsync<LinkQueueItem[]>(listLinkQueue);
   const [error, setError] = useState<string | null>(null);
 
@@ -27,10 +29,14 @@ function LinksPage() {
     <>
       <PageHeader
         title="Links de afiliados"
-        subtitle="Ofertas aprovadas que precisam do seu link. Gere o link no gerador oficial do Mercado Livre (logado na sua conta de afiliado) e cole aqui, sem alterar."
+        subtitle="Ofertas aprovadas que precisam do seu link. Gere o link no gerador oficial da loja do produto (logado na sua conta de afiliado) e cole aqui, sem alterar."
       />
       {error ? <div className="mb-4"><ErrorBox message={error} /></div> : null}
-      <AccountCard account={account.data} loading={account.loading} onSaved={account.reload} onError={setError} />
+      <div className="space-y-3">
+        {MARKETPLACE_ORDER.map((m) => (
+          <AccountCard key={m} marketplace={m} account={accounts.data?.[m] ?? null} loading={accounts.loading} onSaved={accounts.reload} onError={setError} />
+        ))}
+      </div>
       <div className="mt-6">
         {queue.loading ? <Loading /> : null}
         {queue.error ? <ErrorBox message={queue.error} /> : null}
@@ -39,7 +45,7 @@ function LinksPage() {
         ) : null}
         <div className="space-y-3">
           {queue.data?.map((item) => (
-            <LinkRow key={item.offerId} item={item} account={account.data} onChanged={queue.reload} onError={setError} />
+            <LinkRow key={item.offerId} item={item} account={accounts.data?.[item.marketplace ?? "mercadolivre"] ?? null} onChanged={queue.reload} onError={setError} />
           ))}
         </div>
       </div>
@@ -48,11 +54,13 @@ function LinksPage() {
 }
 
 function AccountCard({
+  marketplace,
   account,
   loading,
   onSaved,
   onError,
 }: {
+  marketplace: Marketplace;
   account: AffiliateAccount | null;
   loading: boolean;
   onSaved: () => void;
@@ -68,7 +76,7 @@ function AccountCard({
     setBusy(true);
     onError(null);
     try {
-      await saveAffiliateAccount(tag);
+      await saveAffiliateAccount(tag, marketplace);
       setEditing(false);
       setTag("");
       onSaved();
@@ -83,7 +91,7 @@ function AccountCard({
     return (
       <Card>
         <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-          <span>Conta de afiliado: <strong>{account.affiliate_tag}</strong> <Badge tone="green">ativa</Badge></span>
+          <span>Conta de afiliado {MARKETPLACES[marketplace].label}: <strong>{account.affiliate_tag}</strong> <Badge tone="green">ativa</Badge></span>
           <Button variant="secondary" onClick={() => setEditing(true)}>Alterar</Button>
         </div>
       </Card>
@@ -91,7 +99,7 @@ function AccountCard({
   }
   return (
     <Card>
-      <p className="text-sm font-medium text-slate-900">Sua conta de afiliado do Mercado Livre</p>
+      <p className="text-sm font-medium text-slate-900">Sua conta de afiliado {MARKETPLACES[marketplace].label}</p>
       <p className="mt-1 text-sm text-slate-600">Informe só a identificação pública (apelido). Nunca digite senha ou token aqui.</p>
       <div className="mt-3 flex flex-wrap gap-2">
         <input className={`${inputClass} max-w-xs`} value={tag} onChange={(e) => setTag(e.target.value)} placeholder="Seu apelido de afiliado" />
@@ -150,8 +158,8 @@ function LinkRow({
 
   async function save() {
     onError(null);
-    if (!account) return onError("Cadastre primeiro a sua conta de afiliado (acima).");
-    const check = checkAffiliateUrl(url);
+    if (!account) return onError(`Cadastre primeiro a sua conta de afiliado ${MARKETPLACES[item.marketplace ?? "mercadolivre"].label} (acima).`);
+    const check = checkAffiliateUrl(url, item.marketplace ?? "mercadolivre");
     if (!check.ok) return onError(check.message);
     setBusy(true);
     try {
@@ -182,7 +190,7 @@ function LinkRow({
     <Card>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="font-medium text-slate-900">{item.title}</p>
+          <p className="font-medium text-slate-900">{item.title} {item.marketplace ? <MarketplaceBadge marketplace={item.marketplace} /> : null}</p>
           <p className="mt-1 text-sm text-slate-600">
             {formatBRL(item.priceCents)}
             {item.score !== null ? ` · pontuação ${item.score}/100` : ""}
@@ -208,7 +216,7 @@ function LinkRow({
       ) : null}
       {!(item.link && item.link.status === "active") ? (
         <div className="mt-3 flex flex-wrap gap-2">
-          <input className={`${inputClass} flex-1`} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="Cole aqui o link gerado pelo Mercado Livre (https://meli.la/…)" />
+          <input className={`${inputClass} flex-1`} value={url} onChange={(e) => setUrl(e.target.value)} placeholder={`Cole aqui o link gerado pelo ${MARKETPLACES[item.marketplace ?? "mercadolivre"].label}`} />
           <Button disabled={busy || !url.trim()} onClick={save}>Salvar link</Button>
         </div>
       ) : null}

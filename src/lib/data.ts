@@ -35,7 +35,7 @@ export interface PendingOffer {
   bandKey: string | null;
   components: Record<string, { points: number; max: number }>;
   history: Array<{ t: number; p: number }>;
-  product: { title: string; image_url: string | null; permalink: string | null } | null;
+  product: { title: string; image_url: string | null; permalink: string | null; external_id: string } | null;
 }
 
 export interface Product {
@@ -65,7 +65,7 @@ export interface OfferRow {
   latest_score: number | null;
   updated_at: string;
   flags: string[];
-  product: { title: string; image_url: string | null; permalink: string | null } | null;
+  product: { title: string; image_url: string | null; permalink: string | null; external_id: string } | null;
 }
 
 export interface Overview {
@@ -185,11 +185,12 @@ async function hydrateOffers(
   if (offers.length === 0) return [];
   const sb = getSupabase();
   const productIds = [...new Set(offers.map((o) => o.product_id))];
-  const products = check(await sb.from("products").select("id,title,image_url,permalink").in("id", productIds)) as Array<{
+  const products = check(await sb.from("products").select("id,title,image_url,permalink,external_id").in("id", productIds)) as Array<{
     id: string;
     title: string;
     image_url: string | null;
     permalink: string | null;
+    external_id: string;
   }>;
   const byId = new Map(products.map((p) => [p.id, p]));
   const scores = check(
@@ -213,7 +214,7 @@ async function hydrateOffers(
       latest_score: o.latest_score,
       updated_at: o.updated_at,
       flags: flagsByOffer.get(o.id) ?? [],
-      product: p ? { title: p.title, image_url: p.image_url, permalink: p.permalink } : null,
+      product: p ? { title: p.title, image_url: p.image_url, permalink: p.permalink, external_id: p.external_id } : null,
     };
   });
 }

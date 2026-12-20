@@ -14,7 +14,7 @@ const ag=prod.aggregateRating||{};
 const money=el=>{if(!el)return '';const f=el.querySelector('.andes-money-amount__fraction');const c=el.querySelector('.andes-money-amount__cents');return f?f.innerText.replace(/\\./g,'')+(c?','+c.innerText:''):''};
 const comma=v=>{v=String(v==null?'':v).trim();return /^\\d+(\\.\\d+)?$/.test(v)?v.replace('.',','):v};
 const t=prod.name||m('meta[property="og:title"]')||(q('h1')?q('h1').innerText:'')||document.title;
-const p=comma(off.price!=null?off.price:(off.lowPrice!=null?off.lowPrice:(m('meta[itemprop="price"]')||money(q('.ui-pdp-price__second-line .andes-money-amount'))||money(q('.andes-money-amount')))));
+const p=comma(off.price!=null?off.price:(off.lowPrice!=null?off.lowPrice:(m('meta[itemprop="price"]')||m('meta[property="product:price:amount"]')||m('meta[property="og:price:amount"]')||money(q('.ui-pdp-price__second-line .andes-money-amount'))||money(q('.andes-money-amount')))));
 const o=money(q('.andes-money-amount--previous'));
 const r=comma(ag.ratingValue!=null?ag.ratingValue:(q('.ui-pdp-review__rating')?q('.ui-pdp-review__rating').innerText:''));
 let nr=String(ag.reviewCount||ag.ratingCount||(q('.ui-pdp-review__amount')?q('.ui-pdp-review__amount').innerText:'')).replace(/\\D/g,'');
