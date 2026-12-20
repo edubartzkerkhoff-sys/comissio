@@ -19,6 +19,7 @@ function factsOf(o: PublishableOffer): CopyFacts {
     priceCents: o.productPriceCents ?? o.priceCents,
     verifiedDiscountPct: fresh ? o.verifiedDiscountPct : null,
     referencePriceCents: fresh ? o.referencePriceCents : null,
+    listedPriceCents: fresh ? o.listedPriceCents : null,
     affiliateUrl: o.affiliateUrl,
   };
 }

@@ -247,6 +247,8 @@ export interface PublishableOffer {
   productPriceCents: number | null;
   verifiedDiscountPct: number | null;
   referencePriceCents: number | null;
+  /** Preço “de” da última observação, só se ela for do preço atual (informado pelo anúncio, não comprovado). */
+  listedPriceCents: number | null;
   linkId: string;
   affiliateUrl: string;
 }
@@ -277,6 +279,16 @@ export async function listPublishable(): Promise<PublishableOffer[]> {
       .eq("status", "active")
       .order("created_at", { ascending: false }),
   ) as Array<{ id: string; product_id: string; affiliate_url: string }>;
+  const hist = check(
+    await sb
+      .from("price_history")
+      .select("product_id,price_cents,listed_original_price_cents,observed_at")
+      .in("product_id", ids)
+      .order("observed_at", { ascending: false })
+      .limit(3000),
+  ) as Array<{ product_id: string; price_cents: number; listed_original_price_cents: number | null }>;
+  const latestObs = new Map<string, { price_cents: number; listed_original_price_cents: number | null }>();
+  for (const h of hist) if (!latestObs.has(h.product_id)) latestObs.set(h.product_id, h);
   const pById = new Map(products.map((p) => [p.id, p]));
   const lBy = new Map<string, { id: string; affiliate_url: string }>();
   for (const l of links) if (!lBy.has(l.product_id)) lBy.set(l.product_id, l);
@@ -293,6 +305,10 @@ export async function listPublishable(): Promise<PublishableOffer[]> {
       productPriceCents: p.current_price_cents,
       verifiedDiscountPct: o.verified_discount_pct === null ? null : Number(o.verified_discount_pct),
       referencePriceCents: o.reference_price_cents,
+      listedPriceCents: (() => {
+        const lo = latestObs.get(o.product_id);
+        return lo && lo.price_cents === p.current_price_cents ? lo.listed_original_price_cents : null;
+      })(),
       linkId: l.id,
       affiliateUrl: l.affiliate_url,
     });

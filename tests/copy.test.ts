@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildCopy, validateCopy, type CopyFacts } from "../src/lib/copy";
+import { buildCopy, listedDiscountPct, validateCopy, type CopyFacts } from "../src/lib/copy";
 
 const facts: CopyFacts = {
   title: "Notebook Lenovo",
@@ -45,5 +45,25 @@ describe("validateCopy", () => {
     const noAd = buildCopy(facts).replace(/Publicidade:.*/s, "");
     expect(validateCopy(noAd, facts).ok).toBe(false);
     expect(validateCopy(buildCopy(facts).replace("2abc", "zzz"), facts).problems.join(" ")).toMatch(/link/i);
+  });
+});
+
+describe("preço “de” informado pelo anúncio", () => {
+  const base: CopyFacts = { title: "Power Bank 10.000mah", priceCents: 9259, verifiedDiscountPct: null, referencePriceCents: null, listedPriceCents: 14577, affiliateUrl: "https://meli.la/2abc" };
+  it("cita de/por atribuído ao anúncio, com % calculado em código", () => {
+    const t = buildCopy(base).replace(/\u00a0/g, " ");
+    expect(t).toContain("No anúncio: de R$ 145,77 por R$ 92,59 (36% OFF, informado pelo anúncio)");
+    expect(t).not.toMatch(/comprovad|mediana/i);
+    expect(validateCopy(t, base).ok).toBe(true);
+  });
+  it("sem preço “de” maior que o atual não cita nada", () => {
+    expect(buildCopy({ ...base, listedPriceCents: null })).not.toMatch(/%|No anúncio/);
+    expect(buildCopy({ ...base, listedPriceCents: 9259 })).not.toMatch(/%|No anúncio/);
+    expect(listedDiscountPct({ priceCents: 9259, listedPriceCents: 9300 })).toBeNull();
+  });
+  it("o validador recusa porcentagem ou valor inventado mesmo com preço “de”", () => {
+    const t = buildCopy(base).replace("36%", "50%");
+    expect(validateCopy(t, base).ok).toBe(false);
+    expect(validateCopy(buildCopy(base) + "\nde R$ 199,90", base).ok).toBe(false);
   });
 });

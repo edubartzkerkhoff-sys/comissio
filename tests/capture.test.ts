@@ -25,6 +25,20 @@ describe("bookmarklet", () => {
   });
 });
 
+describe("captura ampliada", () => {
+  it("lê preço de, nota, avaliações, vendas e disponibilidade", () => {
+    const r = readCaptureParams({ t: "X", p: "92,59", o: "145,77", r: "4,8", n: "1725", s: "1000", a: "0" });
+    expect(r).toMatchObject({ listedPrice: "145,77", rating: "4,8", reviews: "1725", sold: "1000", available: false });
+    expect(readCaptureParams({}).available).toBe(true);
+  });
+  it("o favorito ampliado continua sem requisições e com sintaxe válida", () => {
+    const code = buildBookmarklet("https://app.exemplo.com");
+    expect(code).toContain("ld+json");
+    expect(code).not.toMatch(/fetch\(|XMLHttpRequest|sendBeacon/);
+    expect(() => new Function(code.replace(/^javascript:/, ""))).not.toThrow();
+  });
+});
+
 describe("describeRun", () => {
   it("resume rodada saudável", () => {
     const r = describeRun({ refresh: { ok: true, recorded: 3, unchanged: 1, notFound: 0 }, discover: { ok: true, candidates: 12, methods: { Moda: "unavailable", TI: "search" }, categoriesUnmatched: ["Brinquedos"] }, score: { ok: true, evaluated: 2, skippedNoEvidence: 5 } });
