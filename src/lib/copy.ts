@@ -20,7 +20,7 @@ export function listedDiscountPct(f: Pick<CopyFacts, "priceCents" | "listedPrice
   return pct >= 1 ? pct : null;
 }
 
-export const DISCLOSURE = "Publicidade: este post tem link de afiliado e posso ganhar comissão se você comprar. Preço e disponibilidade podem mudar.";
+export const DISCLOSURE = "Publicidade: link de afiliado. Preço e disponibilidade podem mudar.";
 
 /** Texto determinístico (sem IA): só título, preço atual, desconto comprovado, link e aviso de publicidade. */
 export function buildCopy(f: CopyFacts): string {

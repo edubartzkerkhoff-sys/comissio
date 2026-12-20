@@ -17,9 +17,11 @@ const t=prod.name||m('meta[property="og:title"]')||(q('h1')?q('h1').innerText:''
 const p=comma(off.price!=null?off.price:(off.lowPrice!=null?off.lowPrice:(m('meta[itemprop="price"]')||money(q('.ui-pdp-price__second-line .andes-money-amount'))||money(q('.andes-money-amount')))));
 const o=money(q('.andes-money-amount--previous'));
 const r=comma(ag.ratingValue!=null?ag.ratingValue:(q('.ui-pdp-review__rating')?q('.ui-pdp-review__rating').innerText:''));
-const nr=String(ag.reviewCount||ag.ratingCount||(q('.ui-pdp-review__amount')?q('.ui-pdp-review__amount').innerText:'')).replace(/\\D/g,'');
-const sub=(q('.ui-pdp-subtitle')?q('.ui-pdp-subtitle').innerText:'')||document.body.innerText.slice(0,4000);
-const sm=/\\+?\\s*(\\d[\\d.]*)\\s*(mil)?\\s*vendidos?/i.exec(sub);
+let nr=String(ag.reviewCount||ag.ratingCount||(q('.ui-pdp-review__amount')?q('.ui-pdp-review__amount').innerText:'')).replace(/\\D/g,'');
+if(!nr){const e=Array.from(document.querySelectorAll('span,a')).map(x=>(x.innerText||'').trim()).find(x=>/^\\(\\d[\\d.]*\\)$/.test(x));if(e)nr=e.replace(/\\D/g,'')}
+const body=document.body.innerText.slice(0,8000);
+const sre=/\\+?\\s*(\\d[\\d.]*)\\s*(mil)?\\s*vendidos?/i;
+const sm=sre.exec(q('.ui-pdp-subtitle')?q('.ui-pdp-subtitle').innerText:'')||sre.exec(body);
 const sold=sm?String(parseInt(sm[1].replace(/\\./g,''),10)*(sm[2]?1000:1)):'';
 const im=Array.isArray(prod.image)?prod.image[0]:prod.image;
 const img=(typeof im==='string'?im:'')||m('meta[property="og:image"]');
@@ -45,12 +47,17 @@ export interface CaptureParams {
   image: string;
 }
 
+/** Tira sobras que o anúncio põe no nome, como “ - todas as opções de Cor e não inclui variantes duplicadas”. */
+export function cleanTitle(t: string): string {
+  return t.replace(/\s+-\s+todas as op[cç][oõ]es.*$/i, "").trim();
+}
+
 /** Lê e limpa os parâmetros da URL de captura (texto cru; a validação final acontece no formulário). */
 export function readCaptureParams(search: Record<string, unknown>): CaptureParams {
   const s = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
   const link = s(search.l, 1000);
   return {
-    title: s(search.t, 300),
+    title: cleanTitle(s(search.t, 300)),
     price: s(search.p, 30),
     listedPrice: s(search.o, 30),
     rating: s(search.r, 6),

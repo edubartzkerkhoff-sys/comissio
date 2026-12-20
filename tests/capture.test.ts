@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildBookmarklet, readCaptureParams } from "../src/lib/bookmarklet";
+import { buildBookmarklet, cleanTitle, readCaptureParams } from "../src/lib/bookmarklet";
 import { describeRun } from "../src/lib/worker-status";
 
 describe("bookmarklet", () => {
@@ -36,6 +36,14 @@ describe("captura ampliada", () => {
     expect(code).toContain("ld+json");
     expect(code).not.toMatch(/fetch\(|XMLHttpRequest|sendBeacon/);
     expect(() => new Function(code.replace(/^javascript:/, ""))).not.toThrow();
+  });
+});
+
+describe("título", () => {
+  it("tira a sobra de variantes do nome do anúncio", () => {
+    expect(cleanTitle("Power Bank 10.000mah Cor Laranja Preto - todas as opções de Cor e não inclui variantes duplicadas")).toBe("Power Bank 10.000mah Cor Laranja Preto");
+    expect(cleanTitle("Fone - Todas as opcoes")).toBe("Fone");
+    expect(cleanTitle("Fone Bluetooth - preto")).toBe("Fone Bluetooth - preto");
   });
 });
 
