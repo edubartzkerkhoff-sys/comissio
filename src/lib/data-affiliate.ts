@@ -387,6 +387,29 @@ export async function recordManualPublication(args: { offerId: string; channelId
   if (res.error) throw res.error;
 }
 
+/**
+ * Publica no Telegram pela função segura do Supabase (`telegram-publish`). O token do bot fica só lá.
+ * A função confere de novo: canal público e aprovado, oferta aprovada, link e aviso no texto, limites diários.
+ */
+export async function publishToTelegram(args: { offerId: string; channelId: string; content: string }): Promise<{ messageId: string }> {
+  const { data, error } = await getSupabase().functions.invoke("telegram-publish", { body: args });
+  if (error) {
+    // respostas de erro da função trazem { error: "..." } no corpo
+    const ctx = (error as { context?: Response }).context;
+    let message = "";
+    try {
+      if (ctx && typeof ctx.json === "function") message = ((await ctx.json()) as { error?: string }).error ?? "";
+    } catch {
+      /* corpo ilegível */
+    }
+    if (/not found|404|failed to send a request/i.test(error.message ?? "") && !message) {
+      throw new Error("A função telegram-publish ainda não foi publicada no Supabase (veja docs/TELEGRAM.md).");
+    }
+    throw new Error(message || "Não foi possível publicar no Telegram.");
+  }
+  return { messageId: String((data as { messageId?: string })?.messageId ?? "") };
+}
+
 // ------------------------------ Cliques e relatórios -----------------------
 
 /** Cliques do dia informados pelo usuário (vêm do painel do afiliado). Um registro por link e dia: reenviar atualiza. */

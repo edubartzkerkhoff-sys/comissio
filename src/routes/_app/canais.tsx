@@ -10,6 +10,7 @@ import {
 } from "@/lib/channels";
 import { addChannel, deleteChannel, listChannels, updateChannel, type Channel } from "@/lib/data";
 import { friendlyError } from "@/lib/errors";
+import { telegramChatFromUrl } from "@/lib/telegram";
 import { useAsync } from "@/lib/use-async";
 
 export const Route = createFileRoute("/_app/canais")({ component: ChannelsPage });
@@ -45,6 +46,9 @@ function ChannelsPage() {
     const cleanInvite = invite.trim();
     if (!cleanName) return setActionError("Dê um nome ao canal.");
     if (cleanInvite && !/^https:\/\/\S+$/.test(cleanInvite)) return setActionError("O link de convite deve começar com https://");
+    if (kind === "telegram" && auto && !telegramChatFromUrl(cleanInvite)) {
+      return setActionError("Para publicar automaticamente, informe o link público do canal, como https://t.me/NomeDoCanal (convites privados com + não servem).");
+    }
     void run(async () => {
       await addChannel(user.id, {
         kind,

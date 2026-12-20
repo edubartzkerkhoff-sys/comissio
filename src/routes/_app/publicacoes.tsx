@@ -4,7 +4,8 @@ import { Badge, Button, Card, EmptyState, ErrorBox, Loading, PageHeader, inputCl
 import { channelEligibility } from "@/lib/channels";
 import { buildCopy, validateCopy, type CopyFacts } from "@/lib/copy";
 import { listChannels, type Channel } from "@/lib/data";
-import { listPublishable, listPublications, recordManualPublication, type PublishableOffer } from "@/lib/data-affiliate";
+import { listPublishable, listPublications, publishToTelegram, recordManualPublication, type PublishableOffer } from "@/lib/data-affiliate";
+import { telegramChatFromUrl } from "@/lib/telegram";
 import { friendlyError } from "@/lib/errors";
 import { formatBRL } from "@/lib/money";
 import { useAsync } from "@/lib/use-async";
@@ -52,6 +53,27 @@ function PublicationsPage() {
       setMsg({ tone: "ok", text: "Texto copiado. Cole no seu canal e depois clique em “Marcar como publicada”." });
     } catch {
       setMsg({ tone: "err", text: "Não consegui copiar automaticamente. Selecione o texto e copie com Ctrl+C." });
+    }
+  }
+
+  const channel = eligible.find((c) => c.id === channelId) ?? null;
+  const canAuto = !!channel && channel.kind === "telegram" && channel.publish_mode === "auto" && channel.status === "active" && telegramChatFromUrl(channel.public_invite_url) !== null;
+
+  async function publishNow() {
+    if (!offer || !channel || !check?.ok) return;
+    if (!window.confirm(`Publicar agora no Telegram (${telegramChatFromUrl(channel.public_invite_url)})?\n\nO texto sai exatamente como está na caixa e não dá para desfazer pelo Comissio.`)) return;
+    setBusy(true);
+    setMsg(null);
+    try {
+      await publishToTelegram({ offerId: offer.offerId, channelId: channel.id, content: text });
+      setMsg({ tone: "ok", text: "Publicado no Telegram." });
+      setOfferId("");
+      setText("");
+      history.reload();
+    } catch (e) {
+      setMsg({ tone: "err", text: friendlyError(e) });
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -125,8 +147,9 @@ function PublicationsPage() {
                 <p className="text-sm text-emerald-700">Texto conferido: preços, porcentagem, link e aviso de publicidade estão corretos.</p>
               ) : null}
               <div className="flex flex-wrap gap-2">
+                {canAuto ? <Button disabled={busy || !check?.ok} onClick={publishNow}>Publicar no Telegram agora</Button> : null}
                 <Button variant="secondary" disabled={!text} onClick={copy}>Copiar texto</Button>
-                <Button disabled={busy || !channelId || !check?.ok} onClick={markPublished}>Marcar como publicada</Button>
+                <Button variant={canAuto ? "secondary" : "primary"} disabled={busy || !channelId || !check?.ok} onClick={markPublished}>Marcar como publicada (postei por fora)</Button>
                 <Button variant="secondary" onClick={() => setText(buildCopy(facts))}>Restaurar texto original</Button>
               </div>
             </div>
