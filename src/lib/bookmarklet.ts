@@ -49,7 +49,10 @@ export interface CaptureParams {
 
 /** Tira sobras que o anúncio põe no nome, como “ - todas as opções de Cor e não inclui variantes duplicadas”. */
 export function cleanTitle(t: string): string {
-  return t.replace(/\s+-\s+todas as op[cç][oõ]es.*$/i, "").trim();
+  return t
+    .replace(/\s+-\s+todas as op[cç][oõ]es.*$/i, "")
+    .replace(/\s+(?:-\s+)?(?:com|e n[aã]o inclui|sem) variantes? (?:de |duplicadas).*$/i, "")
+    .trim();
 }
 
 /** Lê e limpa os parâmetros da URL de captura (texto cru; a validação final acontece no formulário). */

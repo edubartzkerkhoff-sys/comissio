@@ -43,6 +43,9 @@ describe("título", () => {
   it("tira a sobra de variantes do nome do anúncio", () => {
     expect(cleanTitle("Power Bank 10.000mah Cor Laranja Preto - todas as opções de Cor e não inclui variantes duplicadas")).toBe("Power Bank 10.000mah Cor Laranja Preto");
     expect(cleanTitle("Fone - Todas as opcoes")).toBe("Fone");
+    expect(cleanTitle("Smartphone Samsung Galaxy A17 4G - Preto - 128 GB 4 GB RAM com variantes de cor e memória")).toBe("Smartphone Samsung Galaxy A17 4G - Preto - 128 GB 4 GB RAM");
+    expect(cleanTitle("Mouse Logitech M650 com variantes duplicadas")).toBe("Mouse Logitech M650");
+    expect(cleanTitle("Cabo sem variantes")).toBe("Cabo sem variantes");
     expect(cleanTitle("Fone Bluetooth - preto")).toBe("Fone Bluetooth - preto");
   });
 });
