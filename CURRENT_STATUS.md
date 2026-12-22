@@ -46,7 +46,7 @@ Legenda: **Implementado** = código existe · **Testado** = testes automatizados
 ## Spike da API do Mercado Livre
 - Executado pelo usuário em 2026-12-19, **sem credenciais**: busca, item, categorias e tendências retornaram **HTTP 403 "UNAUTHORIZED"**. Conclusão: a API não aceita chamadas sem token de aplicação.
 - O app **Comissio Eduardo** (Client ID 4914801413761317) foi criado e está **Em revisão**; a Secret Key só deve aparecer depois da aprovação.
-- **Pendente:** repetir o spike com credenciais após a aprovação.
+- Em 2026-12-22 o app foi **aprovado** (aba Produção, “Aplicativo não certificado”). Spike repetido pelo usuário **com credenciais**: token `client_credentials` **OK (HTTP 200)**; busca, item (`/items/MLB…`), categorias e tendências retornaram **HTTP 403 `PA_UNAUTHORIZED_RESULT_FROM_POLICIES`** (bloqueio de política: falta de permissão funcional). A tela de permissões do app só oferece recursos de vendedor (publicação, faturamento, vendas, mensagens…); nenhuma é claramente de leitura de catálogo. **Conclusão: a API não é utilizável hoje; o worker não deve ser instalado.** Próximo passo: chamado no DevCenter perguntando quais recursos de leitura existem para app de afiliado não certificado (alterar a configuração do app o reenvia para revisão).
 
 ## Testes realizados
 - `npm test` → **185/185** (25 motor + 13 app + 26 avaliação/preço/ID + 16 CSV/importações/link + 6 texto/validador + 4 relatórios + 8 tarefas do dia + 5 aprovação + 19 conector/automação + 6 captura/status + 10 cadastro em lote/curadoria + 5 captura ampliada/preço “de” + 10 título/lojas + 15 Telegram + 17 fila/agendador).
