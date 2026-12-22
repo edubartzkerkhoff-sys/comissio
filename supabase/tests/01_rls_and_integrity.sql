@@ -373,6 +373,79 @@ select t.expect_error('migration 6: programa desconhecido continua recusado', 'a
 select t.expect_error('migration 6: mesma conta Shopee duplicada é recusada', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
   $q$insert into public.affiliate_accounts (user_id, program, affiliate_tag) values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'shopee', 'meu-apelido-shopee')$q$, '23505');
 
+-- ---------------------------------------------------------------------------
+-- Migration 7: fila de publicação e horários
+-- ---------------------------------------------------------------------------
+do $$ begin raise notice '--- Fila de publicação (migration 7) ---'; end $$;
+
+insert into public.channels (id, user_id, kind, name, is_public, media_approved_at) values
+  ('a5000000-0000-0000-0000-000000000004', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'telegram', 'Canal A fila', true, now());
+insert into public.products (id, user_id, source_id, external_id, title, current_price_cents) values
+  ('a2000000-0000-0000-0000-0000000000f1', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'a1000000-0000-0000-0000-000000000001', 'QUEUE-1', 'Fila 1', 9259),
+  ('a2000000-0000-0000-0000-0000000000f2', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'a1000000-0000-0000-0000-000000000001', 'QUEUE-2', 'Fila 2', 5000),
+  ('a2000000-0000-0000-0000-0000000000f3', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'a1000000-0000-0000-0000-000000000001', 'QUEUE-3', 'Fila 3', 7000);
+insert into public.offers (id, user_id, product_id, price_cents, status) values
+  ('a3000000-0000-0000-0000-0000000000f1', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'a2000000-0000-0000-0000-0000000000f1', 9259, 'approved'),
+  ('a3000000-0000-0000-0000-0000000000f2', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'a2000000-0000-0000-0000-0000000000f2', 5000, 'approved'),
+  ('a3000000-0000-0000-0000-0000000000f3', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'a2000000-0000-0000-0000-0000000000f3', 7000, 'approved');
+
+select t.expect_int('usuário cria configuração do canal: fila nasce desligada com 5 horários padrão', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  $q$with i as (insert into public.channel_settings (user_id, channel_id) values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'a5000000-0000-0000-0000-000000000004') returning queue_enabled, post_times)
+     select count(*) from i where queue_enabled = false and array_length(post_times, 1) = 5 and post_times[1] = '09:00'$q$, 1);
+select t.expect_error('horário inválido (25:00) é recusado', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  $q$update public.channel_settings set post_times = array['25:00'] where channel_id = 'a5000000-0000-0000-0000-000000000004'$q$, '23514');
+select t.expect_error('lista de horários vazia é recusada', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  $q$update public.channel_settings set post_times = '{}' where channel_id = 'a5000000-0000-0000-0000-000000000004'$q$, '23514');
+select t.expect_int('usuário liga a fila e troca os horários', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  $q$with u as (update public.channel_settings set queue_enabled = true, post_times = array['08:00', '20:15'] where channel_id = 'a5000000-0000-0000-0000-000000000004' returning 1) select count(*) from u$q$, 1);
+select t.expect_error('não dá para criar configuração para canal de outro usuário', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  $q$insert into public.channel_settings (user_id, channel_id) values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'b5000000-0000-0000-0000-000000000001')$q$, '23503');
+
+select t.expect_int('usuário enfileira duas ofertas (com preço do momento)', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  $q$with i as (insert into public.publications (user_id, offer_id, channel_id, content, status, scheduled_for, queued_price_cents) values
+       ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'a3000000-0000-0000-0000-0000000000f1', 'a5000000-0000-0000-0000-000000000004', 'texto 1', 'scheduled', now() - interval '2 hours', 9259),
+       ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'a3000000-0000-0000-0000-0000000000f2', 'a5000000-0000-0000-0000-000000000004', 'texto 2', 'scheduled', now() - interval '1 hour', 5000)
+     returning 1) select count(*) from i$q$, 2);
+select t.expect_error('a mesma oferta não entra duas vezes na fila do canal', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  $q$insert into public.publications (user_id, offer_id, channel_id, content, status, scheduled_for, queued_price_cents) values
+       ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'a3000000-0000-0000-0000-0000000000f1', 'a5000000-0000-0000-0000-000000000004', 'de novo', 'scheduled', now(), 9259)$q$, '23505');
+select t.expect_error('não dá para enfileirar em canal sem mídia aprovada', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  $q$insert into public.publications (user_id, offer_id, channel_id, content, status, scheduled_for, queued_price_cents) values
+       ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'a3000000-0000-0000-0000-0000000000f3', 'a5000000-0000-0000-0000-000000000002', 'x', 'scheduled', now(), 7000)$q$, '23514');
+select t.expect_error('preço da fila zero é recusado', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  $q$update public.publications set queued_price_cents = 0 where content = 'texto 1'$q$, '23514');
+select t.expect_int('outro usuário não enxerga a fila do A', 'authenticated', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
+  $q$select count(*) from public.publications where channel_id = 'a5000000-0000-0000-0000-000000000004'$q$, 0);
+
+select t.expect_error('usuário logado NÃO executa service_claim_next_publication', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  $q$select * from public.service_claim_next_publication('a5000000-0000-0000-0000-000000000004', now())$q$, '42501');
+select t.expect_error('anon NÃO executa service_claim_next_publication', 'anon', null,
+  $q$select * from public.service_claim_next_publication('a5000000-0000-0000-0000-000000000004', now())$q$, '42501');
+select t.expect_error('usuário logado NÃO executa service_fail_stuck_publications', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  $q$select public.service_fail_stuck_publications()$q$, '42501');
+
+select t.expect_int('agendador pega o item MAIS ANTIGO da fila e o marca como publishing', 'service_role', null,
+  $q$select count(*) from public.service_claim_next_publication('a5000000-0000-0000-0000-000000000004', now() - interval '3 hours') c
+      where c.content = 'texto 1' and c.queued_price_cents = 9259 and c.send_attempts = 0$q$, 1);
+select t.expect_int('o item pego está publishing e o outro continua na fila', 'postgres', null,
+  $q$select (select count(*) from public.publications where content = 'texto 1' and status = 'publishing') * 10
+          + (select count(*) from public.publications where content = 'texto 2' and status = 'scheduled')$q$, 11);
+select t.expect_int('mesmo horário já atendido: segunda chamada não pega nada (sem post duplo)', 'service_role', null,
+  $q$select count(*) from public.service_claim_next_publication('a5000000-0000-0000-0000-000000000004', now() - interval '3 hours')$q$, 0);
+
+update public.publications set status = 'published', published_at = now() - interval '30 minutes', external_post_id = '1' where content = 'texto 1';
+select t.expect_int('horário novo (depois da última publicação): o próximo da fila sai', 'service_role', null,
+  $q$select count(*) from public.service_claim_next_publication('a5000000-0000-0000-0000-000000000004', now() - interval '10 minutes') c where c.content = 'texto 2'$q$, 1);
+select t.expect_int('fila vazia: nada a pegar em outro horário', 'service_role', null,
+  $q$select count(*) from public.service_claim_next_publication('a5000000-0000-0000-0000-000000000004', now() + interval '1 hour')$q$, 0);
+
+insert into public.publications (user_id, offer_id, channel_id, content, status, updated_at) values
+  ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'a3000000-0000-0000-0000-0000000000f3', 'a5000000-0000-0000-0000-000000000004', 'travada', 'publishing', now() - interval '1 hour');
+select t.expect_int('item publishing há mais de 15 min é marcado como falha', 'service_role', null,
+  $q$select public.service_fail_stuck_publications()$q$, 1);
+select t.expect_int('o item travado virou failed com motivo e liberou a oferta para nova fila', 'postgres', null,
+  $q$select count(*) from public.publications where content = 'travada' and status = 'failed' and last_error like 'Interrompida%'$q$, 1);
+
 do $$ begin raise notice '=== TODOS OS TESTES DE BANCO PASSARAM ==='; end $$;
 
 rollback;

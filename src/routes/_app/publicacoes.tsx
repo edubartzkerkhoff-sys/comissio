@@ -4,7 +4,7 @@ import { Badge, Button, Card, EmptyState, ErrorBox, Loading, PageHeader, inputCl
 import { channelEligibility } from "@/lib/channels";
 import { buildCopy, validateCopy, type CopyFacts } from "@/lib/copy";
 import { listChannels, type Channel } from "@/lib/data";
-import { listPublishable, listPublications, publishToTelegram, recordManualPublication, type PublishableOffer } from "@/lib/data-affiliate";
+import { enqueuePublication, listPublishable, listPublications, publishToTelegram, recordManualPublication, type PublishableOffer } from "@/lib/data-affiliate";
 import { telegramChatFromUrl } from "@/lib/telegram";
 import { friendlyError } from "@/lib/errors";
 import { formatBRL } from "@/lib/money";
@@ -58,6 +58,24 @@ function PublicationsPage() {
 
   const channel = eligible.find((c) => c.id === channelId) ?? null;
   const canAuto = !!channel && channel.kind === "telegram" && channel.publish_mode === "auto" && channel.status === "active" && telegramChatFromUrl(channel.public_invite_url) !== null;
+
+  const canQueue = !!channel && channel.kind === "telegram" && channel.publish_mode === "auto" && telegramChatFromUrl(channel.public_invite_url) !== null;
+
+  async function addToQueue() {
+    if (!offer || !channel || !check?.ok) return;
+    setBusy(true);
+    setMsg(null);
+    try {
+      await enqueuePublication({ offerId: offer.offerId, channelId: channel.id, linkId: offer.linkId, content: text, priceCents: facts?.priceCents ?? offer.priceCents });
+      setMsg({ tone: "ok", text: "Oferta na fila. Ela sai no próximo horário. Veja a fila e ligue os horários em “Fila de publicação”, no menu." });
+      setOfferId("");
+      setText("");
+    } catch (e) {
+      setMsg({ tone: "err", text: e instanceof Error && !("code" in e) ? e.message : friendlyError(e) });
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function publishNow() {
     if (!offer || !channel || !check?.ok) return;
@@ -147,9 +165,10 @@ function PublicationsPage() {
                 <p className="text-sm text-emerald-700">Texto conferido: preços, porcentagem, link e aviso de publicidade estão corretos.</p>
               ) : null}
               <div className="flex flex-wrap gap-2">
-                {canAuto ? <Button disabled={busy || !check?.ok} onClick={publishNow}>Publicar no Telegram agora</Button> : null}
+                {canQueue ? <Button disabled={busy || !check?.ok} onClick={addToQueue}>Colocar na fila</Button> : null}
+                {canAuto ? <Button variant={canQueue ? "secondary" : "primary"} disabled={busy || !check?.ok} onClick={publishNow}>Publicar no Telegram agora</Button> : null}
                 <Button variant="secondary" disabled={!text} onClick={copy}>Copiar texto</Button>
-                <Button variant={canAuto ? "secondary" : "primary"} disabled={busy || !channelId || !check?.ok} onClick={markPublished}>Marcar como publicada (postei por fora)</Button>
+                <Button variant={canAuto || canQueue ? "secondary" : "primary"} disabled={busy || !channelId || !check?.ok} onClick={markPublished}>Marcar como publicada (postei por fora)</Button>
                 <Button variant="secondary" onClick={() => setText(buildCopy(facts))}>Restaurar texto original</Button>
               </div>
             </div>

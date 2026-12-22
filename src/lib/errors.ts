@@ -17,6 +17,10 @@ export function friendlyError(err: unknown): string {
     return "Não foi possível falar com o Supabase. Verifique a internet e a URL no arquivo .env.";
   }
 
+  if (/queue_enabled|post_times|queued_price_cents|send_attempts/.test(message)) {
+    return "Falta aplicar a migration 7 (20261222000007_publication_schedule.sql) no Supabase.";
+  }
+
   switch (e.code) {
     case "42P01":
       return "Tabela não encontrada: as migrations ainda não foram aplicadas neste banco.";

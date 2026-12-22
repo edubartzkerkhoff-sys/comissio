@@ -93,6 +93,9 @@ function AppLayout() {
           </Link>
           {section("links", "Links de afiliados", "link")}
           {section("publicacoes", "Publicações", "send")}
+          <Link to="/fila" onClick={close} className={linkBase} activeProps={linkActive}>
+            <Icon name="clock" /> Fila de publicação
+          </Link>
           <Link to="/canais" onClick={close} className={linkBase} activeProps={linkActive}>
             <Icon name="radio" /> Canais
           </Link>

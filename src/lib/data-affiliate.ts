@@ -471,3 +471,96 @@ export async function loadReportData(): Promise<ReportData> {
     productTitles: new Map(products.map((p) => [p.id, p.title])),
   };
 }
+
+// ------------------------- Fila de publicação (horários fixos) -------------------------
+
+export interface QueueSettings {
+  channelId: string;
+  queueEnabled: boolean;
+  postTimes: string[];
+  timezone: string;
+}
+
+const DEFAULT_TIMES = ["09:00", "12:30", "15:00", "18:30", "21:00"];
+
+/** Configuração da fila de um canal; sem linha no banco = fila desligada com os horários padrão. */
+export async function getQueueSettings(channelId: string): Promise<QueueSettings> {
+  const rows = check(
+    await getSupabase().from("channel_settings").select("channel_id,queue_enabled,post_times,timezone").eq("channel_id", channelId).limit(1),
+  ) as Array<{ channel_id: string; queue_enabled: boolean; post_times: string[]; timezone: string }>;
+  const r = rows[0];
+  return r
+    ? { channelId, queueEnabled: r.queue_enabled, postTimes: r.post_times, timezone: r.timezone }
+    : { channelId, queueEnabled: false, postTimes: DEFAULT_TIMES, timezone: "America/Sao_Paulo" };
+}
+
+export async function saveQueueSettings(args: { channelId: string; queueEnabled: boolean; postTimes: string[] }): Promise<void> {
+  const res = await getSupabase()
+    .from("channel_settings")
+    .upsert(
+      { user_id: await currentUserId(), channel_id: args.channelId, queue_enabled: args.queueEnabled, post_times: args.postTimes },
+      { onConflict: "channel_id" },
+    );
+  if (res.error) throw res.error;
+}
+
+/** Coloca uma oferta na fila do canal, com o texto já pronto e o preço do momento (o agendador confere de novo antes de postar). */
+export async function enqueuePublication(args: { offerId: string; channelId: string; linkId: string; content: string; priceCents: number }): Promise<void> {
+  const res = await getSupabase().from("publications").insert({
+    user_id: await currentUserId(),
+    offer_id: args.offerId,
+    channel_id: args.channelId,
+    affiliate_link_id: args.linkId,
+    content: args.content,
+    status: "scheduled",
+    scheduled_for: new Date().toISOString(),
+    queued_price_cents: args.priceCents,
+  });
+  if (res.error) {
+    if ((res.error as { code?: string }).code === "23505") throw new Error("Esta oferta já está na fila (ou já foi publicada) neste canal.");
+    throw res.error;
+  }
+}
+
+export interface QueueItem {
+  id: string;
+  title: string;
+  channelId: string;
+  status: "scheduled" | "publishing" | "failed" | "cancelled";
+  lastError: string | null;
+  sendAttempts: number;
+  createdAt: string;
+}
+
+/** Itens da fila (aguardando, enviando) e os que não saíram (falha ou cancelados pelo agendador). Mais antigos primeiro. */
+export async function listQueueItems(): Promise<QueueItem[]> {
+  const sb = getSupabase();
+  const pubs = check(
+    await sb
+      .from("publications")
+      .select("id,offer_id,channel_id,status,last_error,send_attempts,created_at,scheduled_for")
+      .in("status", ["scheduled", "publishing", "failed", "cancelled"])
+      .order("scheduled_for", { ascending: true, nullsFirst: false })
+      .limit(200),
+  ) as Array<{ id: string; offer_id: string; channel_id: string; status: QueueItem["status"]; last_error: string | null; send_attempts: number; created_at: string }>;
+  if (pubs.length === 0) return [];
+  const offers = check(await sb.from("offers").select("id,product_id").in("id", [...new Set(pubs.map((p) => p.offer_id))])) as Array<{ id: string; product_id: string }>;
+  const products = check(await sb.from("products").select("id,title").in("id", [...new Set(offers.map((o) => o.product_id))])) as Array<{ id: string; title: string }>;
+  const prodOfOffer = new Map(offers.map((o) => [o.id, o.product_id]));
+  const title = new Map(products.map((p) => [p.id, p.title]));
+  return pubs.map((p) => ({
+    id: p.id,
+    title: title.get(prodOfOffer.get(p.offer_id) ?? "") ?? "Produto",
+    channelId: p.channel_id,
+    status: p.status,
+    lastError: p.last_error,
+    sendAttempts: p.send_attempts,
+    createdAt: p.created_at,
+  }));
+}
+
+/** Tira da fila um item que ainda não saiu. */
+export async function cancelQueued(id: string): Promise<void> {
+  const res = await getSupabase().from("publications").update({ status: "cancelled", last_error: "Removida da fila por você." }).eq("id", id).eq("status", "scheduled");
+  if (res.error) throw res.error;
+}
