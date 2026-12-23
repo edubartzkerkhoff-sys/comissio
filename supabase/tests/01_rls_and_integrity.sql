@@ -480,6 +480,21 @@ select t.expect_error('usuário A não pode editar o título do candidato', 'aut
 select t.expect_int('usuário A não enxerga nem altera o candidato do B', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
   $q$update public.discovery_leads set status = 'dismissed' where id = 'a6000000-0000-0000-0000-000000000002' returning 1$q$, null::bigint);
 
+do $$ begin raise notice '--- Descobertas: configuração por usuário (migration 9) ---'; end $$;
+
+select t.expect_int('usuário A liga a própria descoberta (nasce desligada por padrão)', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  $q$insert into public.discovery_settings (user_id) values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa') returning (enabled = false)::int$q$, 1);
+select t.expect_error('url de listagem fora do domínio da Pelando é recusada', 'authenticated', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
+  $q$insert into public.discovery_settings (user_id, listing_url) values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'https://www.promobit.com.br/x')$q$, '23514');
+select t.expect_error('usuário não cria configuração para outro usuário', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  $q$insert into public.discovery_settings (user_id) values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb')$q$, '42501');
+select t.expect_int('usuário A liga a descoberta', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  $q$update public.discovery_settings set enabled = true where user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' returning 1$q$, 1);
+select t.expect_int('usuário B não vê nem altera a configuração do A', 'authenticated', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
+  $q$select count(*) from public.discovery_settings where user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'$q$, 0);
+select t.expect_int('service_role enxerga as configurações ligadas de todo mundo', 'service_role', null,
+  $q$select count(*) from public.discovery_settings where enabled = true$q$, 1);
+
 do $$ begin raise notice '=== TODOS OS TESTES DE BANCO PASSARAM ==='; end $$;
 
 rollback;

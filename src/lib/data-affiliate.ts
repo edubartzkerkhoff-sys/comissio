@@ -594,3 +594,22 @@ export async function updateDiscoveryLead(id: string, status: "dismissed" | "cap
   const res = await getSupabase().from("discovery_leads").update({ status }).eq("id", id);
   if (res.error) throw res.error;
 }
+
+export interface DiscoverySettings {
+  enabled: boolean;
+  listingUrl: string;
+}
+
+/** Configuração de descoberta automática do próprio usuário (nasce desligada). Null se nunca configurada. */
+export async function getDiscoverySettings(): Promise<DiscoverySettings | null> {
+  const rows = check(await getSupabase().from("discovery_settings").select("enabled,listing_url").limit(1)) as Array<{ enabled: boolean; listing_url: string }>;
+  const r = rows[0];
+  return r ? { enabled: r.enabled, listingUrl: r.listing_url } : null;
+}
+
+export async function saveDiscoverySettings(userId: string, settings: DiscoverySettings): Promise<void> {
+  const res = await getSupabase()
+    .from("discovery_settings")
+    .upsert({ user_id: userId, source: "pelando", enabled: settings.enabled, listing_url: settings.listingUrl }, { onConflict: "user_id" });
+  if (res.error) throw res.error;
+}
