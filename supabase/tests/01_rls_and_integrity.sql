@@ -446,6 +446,40 @@ select t.expect_int('item publishing há mais de 15 min é marcado como falha', 
 select t.expect_int('o item travado virou failed com motivo e liberou a oferta para nova fila', 'postgres', null,
   $q$select count(*) from public.publications where content = 'travada' and status = 'failed' and last_error like 'Interrompida%'$q$, 1);
 
+do $$ begin raise notice '--- Descobertas (migration 8): candidatos de fontes externas ---'; end $$;
+
+insert into public.discovery_leads (id, user_id, source, source_ref, source_url, title, ml_url, external_id, listed_price_cents) values
+  ('a6000000-0000-0000-0000-000000000001', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'pelando', 'roteador-dlink-dir859',
+   'https://www.pelando.com.br/d/roteador-dlink-dir859', 'Roteador D-Link DIR-859',
+   'https://produto.mercadolivre.com.br/MLB-1031720043-roteador', 'MLB1031720043', 14300),
+  ('a6000000-0000-0000-0000-000000000002', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'pelando', 'outra-oferta-do-b',
+   'https://www.pelando.com.br/d/outra-oferta-do-b', 'Oferta do usuário B', null, null, null);
+
+select t.expect_error('anon não lê discovery_leads', 'anon', null,
+  $q$select count(*) from public.discovery_leads$q$, '42501');
+select t.expect_int('usuário A só vê o próprio candidato', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  $q$select count(*) from public.discovery_leads$q$, 1);
+select t.expect_int('usuário B só vê o próprio candidato', 'authenticated', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
+  $q$select count(*) from public.discovery_leads$q$, 1);
+select t.expect_error('anon não cria discovery_leads', 'anon', null,
+  $q$insert into public.discovery_leads (user_id, source, source_ref, source_url, title) values
+       ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'pelando', 'x', 'https://www.pelando.com.br/d/x', 'X')$q$, '42501');
+select t.expect_error('usuário logado não cria discovery_leads (só o worker)', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  $q$insert into public.discovery_leads (user_id, source, source_ref, source_url, title) values
+       ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'pelando', 'y', 'https://www.pelando.com.br/d/y', 'Y')$q$, '42501');
+select t.expect_error('fonte desconhecida é recusada', 'service_role', null,
+  $q$insert into public.discovery_leads (user_id, source, source_ref, source_url, title) values
+       ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'promobit', 'z', 'https://www.promobit.com.br/d/z', 'Z')$q$, '23514');
+select t.expect_error('o mesmo link do Pelando não entra duas vezes', 'service_role', null,
+  $q$insert into public.discovery_leads (user_id, source, source_ref, source_url, title) values
+       ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'pelando', 'roteador-dlink-dir859', 'https://www.pelando.com.br/d/roteador-dlink-dir859', 'Repetido')$q$, '23505');
+select t.expect_int('usuário A dispensa o próprio candidato (só o status muda)', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  $q$update public.discovery_leads set status = 'dismissed' where id = 'a6000000-0000-0000-0000-000000000001' returning 1$q$, 1);
+select t.expect_error('usuário A não pode editar o título do candidato', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  $q$update public.discovery_leads set title = 'Outro título' where id = 'a6000000-0000-0000-0000-000000000001'$q$, '42501');
+select t.expect_int('usuário A não enxerga nem altera o candidato do B', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  $q$update public.discovery_leads set status = 'dismissed' where id = 'a6000000-0000-0000-0000-000000000002' returning 1$q$, null::bigint);
+
 do $$ begin raise notice '=== TODOS OS TESTES DE BANCO PASSARAM ==='; end $$;
 
 rollback;

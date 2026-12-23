@@ -18,6 +18,7 @@ import { Route as AppCanaisRouteImport } from './routes/_app/canais'
 import { Route as AppCapturaRouteImport } from './routes/_app/captura'
 import { Route as AppComissoesRouteImport } from './routes/_app/comissoes'
 import { Route as AppConfiguracoesRouteImport } from './routes/_app/configuracoes'
+import { Route as AppDescobertasRouteImport } from './routes/_app/descobertas'
 import { Route as AppFilaRouteImport } from './routes/_app/fila'
 import { Route as AppGarimpoRouteImport } from './routes/_app/garimpo'
 import { Route as AppLinksRouteImport } from './routes/_app/links'
@@ -70,6 +71,11 @@ const AppConfiguracoesRoute = AppConfiguracoesRouteImport.update({
   path: '/configuracoes',
   getParentRoute: () => AppRoute,
 } as any)
+const AppDescobertasRoute = AppDescobertasRouteImport.update({
+  id: '/descobertas',
+  path: '/descobertas',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppFilaRoute = AppFilaRouteImport.update({
   id: '/fila',
   path: '/fila',
@@ -115,6 +121,7 @@ export interface FileRoutesByFullPath {
   '/captura': typeof AppCapturaRoute
   '/comissoes': typeof AppComissoesRoute
   '/configuracoes': typeof AppConfiguracoesRoute
+  '/descobertas': typeof AppDescobertasRoute
   '/fila': typeof AppFilaRoute
   '/garimpo': typeof AppGarimpoRoute
   '/links': typeof AppLinksRoute
@@ -131,6 +138,7 @@ export interface FileRoutesByTo {
   '/captura': typeof AppCapturaRoute
   '/comissoes': typeof AppComissoesRoute
   '/configuracoes': typeof AppConfiguracoesRoute
+  '/descobertas': typeof AppDescobertasRoute
   '/fila': typeof AppFilaRoute
   '/garimpo': typeof AppGarimpoRoute
   '/links': typeof AppLinksRoute
@@ -150,6 +158,7 @@ export interface FileRoutesById {
   '/_app/captura': typeof AppCapturaRoute
   '/_app/comissoes': typeof AppComissoesRoute
   '/_app/configuracoes': typeof AppConfiguracoesRoute
+  '/_app/descobertas': typeof AppDescobertasRoute
   '/_app/fila': typeof AppFilaRoute
   '/_app/garimpo': typeof AppGarimpoRoute
   '/_app/links': typeof AppLinksRoute
@@ -170,6 +179,7 @@ export interface FileRouteTypes {
     | '/captura'
     | '/comissoes'
     | '/configuracoes'
+    | '/descobertas'
     | '/fila'
     | '/garimpo'
     | '/links'
@@ -186,6 +196,7 @@ export interface FileRouteTypes {
     | '/captura'
     | '/comissoes'
     | '/configuracoes'
+    | '/descobertas'
     | '/fila'
     | '/garimpo'
     | '/links'
@@ -204,6 +215,7 @@ export interface FileRouteTypes {
     | '/_app/captura'
     | '/_app/comissoes'
     | '/_app/configuracoes'
+    | '/_app/descobertas'
     | '/_app/fila'
     | '/_app/garimpo'
     | '/_app/links'
@@ -284,6 +296,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppConfiguracoesRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/descobertas': {
+      id: '/_app/descobertas'
+      path: '/descobertas'
+      fullPath: '/descobertas'
+      preLoaderRoute: typeof AppDescobertasRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/fila': {
       id: '/_app/fila'
       path: '/fila'
@@ -343,6 +362,7 @@ interface AppRouteChildren {
   AppCapturaRoute: typeof AppCapturaRoute
   AppComissoesRoute: typeof AppComissoesRoute
   AppConfiguracoesRoute: typeof AppConfiguracoesRoute
+  AppDescobertasRoute: typeof AppDescobertasRoute
   AppFilaRoute: typeof AppFilaRoute
   AppGarimpoRoute: typeof AppGarimpoRoute
   AppLinksRoute: typeof AppLinksRoute
@@ -360,6 +380,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppCapturaRoute: AppCapturaRoute,
   AppComissoesRoute: AppComissoesRoute,
   AppConfiguracoesRoute: AppConfiguracoesRoute,
+  AppDescobertasRoute: AppDescobertasRoute,
   AppFilaRoute: AppFilaRoute,
   AppGarimpoRoute: AppGarimpoRoute,
   AppLinksRoute: AppLinksRoute,

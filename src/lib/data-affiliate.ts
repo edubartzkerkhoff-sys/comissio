@@ -564,3 +564,33 @@ export async function cancelQueued(id: string): Promise<void> {
   const res = await getSupabase().from("publications").update({ status: "cancelled", last_error: "Removida da fila por você." }).eq("id", id).eq("status", "scheduled");
   if (res.error) throw res.error;
 }
+
+// ------------------------- Descobertas (candidatos de outras fontes, ex.: Pelando) -------------------------
+
+export interface DiscoveryLead {
+  id: string;
+  title: string;
+  mlUrl: string | null;
+  listedPriceCents: number | null;
+  sourceUrl: string;
+  discoveredAt: string;
+}
+
+/** Candidatos novos (ainda não revisados), mais recentes primeiro. Nunca inclui o que já foi dispensado ou usado. */
+export async function listDiscoveryLeads(): Promise<DiscoveryLead[]> {
+  const rows = check(
+    await getSupabase()
+      .from("discovery_leads")
+      .select("id,title,ml_url,listed_price_cents,source_url,discovered_at")
+      .eq("status", "new")
+      .order("discovered_at", { ascending: false })
+      .limit(100),
+  ) as Array<{ id: string; title: string; ml_url: string | null; listed_price_cents: number | null; source_url: string; discovered_at: string }>;
+  return rows.map((r) => ({ id: r.id, title: r.title, mlUrl: r.ml_url, listedPriceCents: r.listed_price_cents, sourceUrl: r.source_url, discoveredAt: r.discovered_at }));
+}
+
+/** Tira da lista: "dispensar" (não interessa) ou "captured" (você já abriu e capturou pelo favorito). */
+export async function updateDiscoveryLead(id: string, status: "dismissed" | "captured"): Promise<void> {
+  const res = await getSupabase().from("discovery_leads").update({ status }).eq("id", id);
+  if (res.error) throw res.error;
+}

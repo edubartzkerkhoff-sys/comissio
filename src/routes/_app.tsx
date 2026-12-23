@@ -96,6 +96,9 @@ function AppLayout() {
           <Link to="/fila" onClick={close} className={linkBase} activeProps={linkActive}>
             <Icon name="clock" /> Fila de publicação
           </Link>
+          <Link to="/descobertas" onClick={close} className={linkBase} activeProps={linkActive}>
+            <Icon name="search" /> Descobertas
+          </Link>
           <Link to="/canais" onClick={close} className={linkBase} activeProps={linkActive}>
             <Icon name="radio" /> Canais
           </Link>
