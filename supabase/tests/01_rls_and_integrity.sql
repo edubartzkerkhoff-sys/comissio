@@ -480,20 +480,35 @@ select t.expect_error('usuário A não pode editar o título do candidato', 'aut
 select t.expect_int('usuário A não enxerga nem altera o candidato do B', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
   $q$update public.discovery_leads set status = 'dismissed' where id = 'a6000000-0000-0000-0000-000000000002' returning 1$q$, null::bigint);
 
-do $$ begin raise notice '--- Descobertas: configuração por usuário (migration 9) ---'; end $$;
+do $$ begin raise notice '--- Descobertas: fontes (categorias) por usuário (migration 9) ---'; end $$;
 
-select t.expect_int('usuário A liga a própria descoberta (nasce desligada por padrão)', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-  $q$insert into public.discovery_settings (user_id) values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa') returning (enabled = false)::int$q$, 1);
+select t.expect_int('uma categoria cadastrada sem dizer "enabled" nasce desligada (padrão seguro)', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  $q$insert into public.discovery_sources (user_id, label, listing_url) values
+       ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Tecnologia', 'https://www.pelando.com.br/c/tech-lover') returning (enabled = false)::int$q$, 1);
+select t.expect_int('o app cadastra uma categoria já ligada (como a tela faz)', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  $q$update public.discovery_sources set enabled = true where user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' and label = 'Tecnologia' returning 1$q$, 1);
+select t.expect_int('usuário A cadastra uma segunda categoria (Casa)', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  $q$insert into public.discovery_sources (user_id, label, listing_url) values
+       ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Casa', 'https://www.pelando.com.br/c/casa') returning 1$q$, 1);
 select t.expect_error('url de listagem fora do domínio da Pelando é recusada', 'authenticated', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
-  $q$insert into public.discovery_settings (user_id, listing_url) values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'https://www.promobit.com.br/x')$q$, '23514');
-select t.expect_error('usuário não cria configuração para outro usuário', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-  $q$insert into public.discovery_settings (user_id) values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb')$q$, '42501');
-select t.expect_int('usuário A liga a descoberta', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-  $q$update public.discovery_settings set enabled = true where user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' returning 1$q$, 1);
-select t.expect_int('usuário B não vê nem altera a configuração do A', 'authenticated', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
-  $q$select count(*) from public.discovery_settings where user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'$q$, 0);
-select t.expect_int('service_role enxerga as configurações ligadas de todo mundo', 'service_role', null,
-  $q$select count(*) from public.discovery_settings where enabled = true$q$, 1);
+  $q$insert into public.discovery_sources (user_id, label, listing_url) values
+       ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'X', 'https://www.promobit.com.br/x')$q$, '23514');
+select t.expect_error('a mesma categoria não entra duas vezes para o mesmo usuário', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  $q$insert into public.discovery_sources (user_id, label, listing_url) values
+       ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Tecnologia de novo', 'https://www.pelando.com.br/c/tech-lover')$q$, '23505');
+select t.expect_error('usuário não cadastra categoria para outro usuário', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  $q$insert into public.discovery_sources (user_id, label, listing_url) values
+       ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'Y', 'https://www.pelando.com.br/c/y')$q$, '42501');
+select t.expect_int('usuário A enxerga as próprias duas categorias', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  $q$select count(*) from public.discovery_sources where user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'$q$, 2);
+select t.expect_int('usuário A desliga uma categoria sem mexer na outra', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  $q$update public.discovery_sources set enabled = false where user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' and label = 'Casa' returning 1$q$, 1);
+select t.expect_int('usuário B não vê nem altera as categorias do A', 'authenticated', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
+  $q$select count(*) from public.discovery_sources where user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'$q$, 0);
+select t.expect_int('service_role enxerga as categorias ligadas de todo mundo', 'service_role', null,
+  $q$select count(*) from public.discovery_sources where enabled = true$q$, 1);
+select t.expect_int('usuário A remove uma categoria', 'authenticated', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+  $q$delete from public.discovery_sources where user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' and label = 'Casa' returning 1$q$, 1);
 
 do $$ begin raise notice '=== TODOS OS TESTES DE BANCO PASSARAM ==='; end $$;
 

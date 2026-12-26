@@ -1,15 +1,16 @@
-// Edge Function do Supabase: lê, algumas vezes por dia, a(s) página(s) de ofertas PÚBLICAS da Pelando que
-// cada usuário configurou e habilitou, e grava como "candidato para revisão" só as que apontam direto para
-// um produto do Mercado Livre. NUNCA publica nada sozinho e NUNCA pula o motor de pontuação/aprovação —
-// isso continua exigindo que o usuário abra o produto, capture pelo favorito e aprove como sempre.
+// Edge Function do Supabase: lê, algumas vezes por dia, cada página pública de ofertas da Pelando que o
+// usuário cadastrou e ligou (pode ser mais de uma categoria), e grava como "candidato para revisão" só as
+// que apontam direto para um produto do Mercado Livre. NUNCA publica nada sozinho e NUNCA pula o motor de
+// pontuação/aprovação — isso continua exigindo que o usuário abra o produto, capture pelo favorito e
+// aprove como sempre.
 //
 // Por que a Pelando: os Termos de Uso da Pelando não proíbem automação (ao contrário do Promobit, que
 // proíbe explicitamente), e o robots.txt deles libera "User-agent: *" para páginas públicas, só bloqueando
 // páginas de conta do próprio usuário. Ver CURRENT_STATUS.md para o raciocínio completo.
 //
-// Respeito ao site: 1 requisição de listagem por usuário habilitado + no máximo
-// MAX_DETAIL_FETCHES_PER_RUN páginas de detalhe por rodada, com pausa entre elas, e um User-Agent que se
-// identifica. Chamada pelo Cron do Supabase (sugestão: 3x ao dia). Veja docs/DESCOBERTAS.md.
+// Respeito ao site: 1 requisição de listagem por fonte habilitada + no máximo
+// MAX_DETAIL_FETCHES_PER_RUN páginas de detalhe por fonte por rodada, com pausa entre elas, e um
+// User-Agent que se identifica. Chamada pelo Cron do Supabase (sugestão: 3x ao dia). Veja docs/DESCOBERTAS.md.
 //
 // Segredos (Supabase -> Edge Functions -> Secrets; nunca no repositório, nunca no navegador):
 //   DISCOVERY_SECRET   senha longa inventada por você; o Cron manda no cabeçalho x-discovery-secret
@@ -45,12 +46,14 @@ Deno.serve(async (req: Request) => {
   const sb = createClient(url, serviceKey, { auth: { persistSession: false } });
 
   const db: DiscoveryDb = {
-    async listEnabledSettings() {
-      const { data, error } = await sb.from("discovery_settings").select("user_id,source,listing_url").eq("enabled", true);
-      if (error) throw new Error("falha ao ler discovery_settings");
-      return (data ?? []).map((r: { user_id: string; source: string; listing_url: string }) => ({
+    async listEnabledSources() {
+      const { data, error } = await sb.from("discovery_sources").select("id,user_id,source,label,listing_url").eq("enabled", true);
+      if (error) throw new Error("falha ao ler discovery_sources");
+      return (data ?? []).map((r: { id: string; user_id: string; source: string; label: string; listing_url: string }) => ({
+        id: r.id,
         userId: r.user_id,
         source: r.source as "pelando",
+        label: r.label,
         listingUrl: r.listing_url,
       }));
     },

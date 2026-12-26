@@ -595,21 +595,32 @@ export async function updateDiscoveryLead(id: string, status: "dismissed" | "cap
   if (res.error) throw res.error;
 }
 
-export interface DiscoverySettings {
-  enabled: boolean;
+export interface DiscoverySource {
+  id: string;
+  label: string;
   listingUrl: string;
+  enabled: boolean;
 }
 
-/** Configuração de descoberta automática do próprio usuário (nasce desligada). Null se nunca configurada. */
-export async function getDiscoverySettings(): Promise<DiscoverySettings | null> {
-  const rows = check(await getSupabase().from("discovery_settings").select("enabled,listing_url").limit(1)) as Array<{ enabled: boolean; listing_url: string }>;
-  const r = rows[0];
-  return r ? { enabled: r.enabled, listingUrl: r.listing_url } : null;
+/** Categorias cadastradas pelo usuário (cada uma liga/desliga e some separado). */
+export async function listDiscoverySources(): Promise<DiscoverySource[]> {
+  const rows = check(
+    await getSupabase().from("discovery_sources").select("id,label,listing_url,enabled").order("created_at", { ascending: true }),
+  ) as Array<{ id: string; label: string; listing_url: string; enabled: boolean }>;
+  return rows.map((r) => ({ id: r.id, label: r.label, listingUrl: r.listing_url, enabled: r.enabled }));
 }
 
-export async function saveDiscoverySettings(userId: string, settings: DiscoverySettings): Promise<void> {
-  const res = await getSupabase()
-    .from("discovery_settings")
-    .upsert({ user_id: userId, source: "pelando", enabled: settings.enabled, listing_url: settings.listingUrl }, { onConflict: "user_id" });
+export async function addDiscoverySource(userId: string, args: { label: string; listingUrl: string }): Promise<void> {
+  const res = await getSupabase().from("discovery_sources").insert({ user_id: userId, source: "pelando", label: args.label, listing_url: args.listingUrl, enabled: true });
+  if (res.error) throw res.error;
+}
+
+export async function toggleDiscoverySource(id: string, enabled: boolean): Promise<void> {
+  const res = await getSupabase().from("discovery_sources").update({ enabled }).eq("id", id);
+  if (res.error) throw res.error;
+}
+
+export async function removeDiscoverySource(id: string): Promise<void> {
+  const res = await getSupabase().from("discovery_sources").delete().eq("id", id);
   if (res.error) throw res.error;
 }

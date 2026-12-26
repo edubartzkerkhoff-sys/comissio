@@ -1,14 +1,18 @@
 import { describe, expect, it, vi } from "vitest";
-import { MAX_DETAIL_FETCHES_PER_RUN, runDiscovery, type DiscoveryDb, type DiscoverySetting, type NewLead } from "../supabase/functions/pelando-discovery/logic";
+import { MAX_DETAIL_FETCHES_PER_RUN, runDiscovery, type DiscoveryDb, type DiscoverySource, type NewLead } from "../supabase/functions/pelando-discovery/logic";
 
 const LISTING = `<a href="/d/a-1">Oferta A</a><a href="/d/b-2">Oferta B</a><a href="/d/c-3">Oferta C</a>`;
 const ML_DETAIL = (price: string) => `<a href="https://produto.mercadolivre.com.br/MLB-1000000001-x">loja</a> ${price}`;
 const NON_ML_DETAIL = `<a href="https://www.shopee.com.br/produto">loja</a> R$ 10,00`;
 
-function fakeDb(opts: { existing?: string[]; settings?: DiscoverySetting[] } = {}) {
+function src(over: Partial<DiscoverySource> = {}): DiscoverySource {
+  return { id: "s1", userId: "u1", source: "pelando", label: "Tecnologia", listingUrl: "https://www.pelando.com.br/c/tech-lover", ...over };
+}
+
+function fakeDb(opts: { existing?: string[]; sources?: DiscoverySource[] } = {}) {
   const inserted: NewLead[] = [];
   const db: DiscoveryDb = {
-    listEnabledSettings: async () => opts.settings ?? [{ userId: "u1", source: "pelando", listingUrl: "https://www.pelando.com.br/c/tech-lover" }],
+    listEnabledSources: async () => opts.sources ?? [src()],
     existingSourceRefs: async () => new Set(opts.existing ?? []),
     insertLead: async (lead) => {
       inserted.push(lead);
@@ -28,12 +32,12 @@ describe("runDiscovery", () => {
       throw new Error("url inesperada: " + url);
     });
     const report = await runDiscovery({ db, fetcher: { fetchText }, sleep: async () => {} });
-    expect(report.users).toHaveLength(1);
-    const u = report.users[0]!;
-    expect(u.found).toBe(3);
-    expect(u.inserted).toBe(2);
-    expect(u.skippedNotMercadoLivre).toBe(1);
-    expect(u.skippedExisting).toBe(0);
+    expect(report.sources).toHaveLength(1);
+    const s = report.sources[0]!;
+    expect(s.found).toBe(3);
+    expect(s.inserted).toBe(2);
+    expect(s.skippedNotMercadoLivre).toBe(1);
+    expect(s.skippedExisting).toBe(0);
     expect(inserted.map((l) => l.sourceRef)).toEqual(["a-1", "c-3"]);
     expect(inserted[0]!.externalId).toBe("MLB1000000001");
   });
@@ -47,24 +51,26 @@ describe("runDiscovery", () => {
       throw new Error("não deveria buscar " + url);
     });
     const report = await runDiscovery({ db, fetcher: { fetchText }, sleep: async () => {} });
-    expect(report.users[0]!.skippedExisting).toBe(1);
-    expect(report.users[0]!.inserted).toBe(2);
+    expect(report.sources[0]!.skippedExisting).toBe(1);
+    expect(report.sources[0]!.inserted).toBe(2);
     expect(inserted.map((l) => l.sourceRef)).toEqual(["b-2", "c-3"]);
   });
 
-  it("respeita o limite de buscas de detalhe por rodada (resto fica para a próxima vez)", async () => {
+  it("respeita o limite de buscas de detalhe por rodada, por FONTE (uma categoria cheia não come o limite de outra)", async () => {
     const manyLinks = Array.from({ length: MAX_DETAIL_FETCHES_PER_RUN + 5 }, (_, i) => `<a href="/d/item-${i}">Item ${i}</a>`).join("");
-    const { db, inserted } = fakeDb();
+    const sources = [src({ id: "s1", label: "Tecnologia", listingUrl: "https://www.pelando.com.br/c/tech-lover" }), src({ id: "s2", label: "Casa", listingUrl: "https://www.pelando.com.br/c/casa" })];
+    const { db, inserted } = fakeDb({ sources });
     let detailCalls = 0;
     const fetchText = vi.fn(async (url: string) => {
-      if (url.endsWith("/c/tech-lover")) return manyLinks;
+      if (url.endsWith("/c/tech-lover") || url.endsWith("/c/casa")) return manyLinks;
       detailCalls++;
       return ML_DETAIL("R$ 9,00");
     });
     const report = await runDiscovery({ db, fetcher: { fetchText }, sleep: async () => {} });
-    expect(detailCalls).toBe(MAX_DETAIL_FETCHES_PER_RUN);
-    expect(report.users[0]!.inserted).toBe(MAX_DETAIL_FETCHES_PER_RUN);
-    expect(inserted).toHaveLength(MAX_DETAIL_FETCHES_PER_RUN);
+    expect(detailCalls).toBe(MAX_DETAIL_FETCHES_PER_RUN * 2);
+    expect(report.sources[0]!.inserted).toBe(MAX_DETAIL_FETCHES_PER_RUN);
+    expect(report.sources[1]!.inserted).toBe(MAX_DETAIL_FETCHES_PER_RUN);
+    expect(inserted).toHaveLength(MAX_DETAIL_FETCHES_PER_RUN * 2);
   });
 
   it("pausa entre as buscas de detalhe (não dispara tudo de uma vez)", async () => {
@@ -75,20 +81,17 @@ describe("runDiscovery", () => {
     expect(sleep).toHaveBeenCalledTimes(2); // 3 detalhes novos -> 2 pausas entre eles
   });
 
-  it("erro ao ler a listagem de um usuário não impede os outros usuários", async () => {
-    const settings: DiscoverySetting[] = [
-      { userId: "u-com-erro", source: "pelando", listingUrl: "https://www.pelando.com.br/c/quebrada" },
-      { userId: "u-ok", source: "pelando", listingUrl: "https://www.pelando.com.br/c/tech-lover" },
-    ];
-    const { db, inserted } = fakeDb({ settings });
+  it("erro ao ler a listagem de uma fonte não impede as outras", async () => {
+    const sources = [src({ id: "s1", label: "Quebrada", listingUrl: "https://www.pelando.com.br/c/quebrada" }), src({ id: "s2", label: "Tecnologia", listingUrl: "https://www.pelando.com.br/c/tech-lover" })];
+    const { db, inserted } = fakeDb({ sources });
     const fetchText = vi.fn(async (url: string) => {
       if (url.includes("quebrada")) throw new Error("timeout");
       if (url.endsWith("/c/tech-lover")) return LISTING;
       return ML_DETAIL("R$ 1,00");
     });
     const report = await runDiscovery({ db, fetcher: { fetchText }, sleep: async () => {} });
-    expect(report.users[0]!.errors).toEqual(["listagem: timeout"]);
-    expect(report.users[1]!.inserted).toBe(3);
+    expect(report.sources[0]!.errors).toEqual(["listagem: timeout"]);
+    expect(report.sources[1]!.inserted).toBe(3);
     expect(inserted).toHaveLength(3);
   });
 
@@ -100,16 +103,16 @@ describe("runDiscovery", () => {
       return ML_DETAIL("R$ 1,00");
     });
     const report = await runDiscovery({ db, fetcher: { fetchText }, sleep: async () => {} });
-    expect(report.users[0]!.errors).toEqual(["b-2: 502"]);
-    expect(report.users[0]!.inserted).toBe(2);
+    expect(report.sources[0]!.errors).toEqual(["b-2: 502"]);
+    expect(report.sources[0]!.inserted).toBe(2);
     expect(inserted.map((l) => l.sourceRef)).toEqual(["a-1", "c-3"]);
   });
 
-  it("sem configurações ligadas, não faz nenhuma requisição", async () => {
-    const { db } = fakeDb({ settings: [] });
+  it("sem fontes ligadas, não faz nenhuma requisição", async () => {
+    const { db } = fakeDb({ sources: [] });
     const fetchText = vi.fn(async () => "");
     const report = await runDiscovery({ db, fetcher: { fetchText } });
-    expect(report.users).toEqual([]);
+    expect(report.sources).toEqual([]);
     expect(fetchText).not.toHaveBeenCalled();
   });
 });

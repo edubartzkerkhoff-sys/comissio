@@ -1,13 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Button, Card, EmptyState, ErrorBox, Loading, PageHeader, inputClass } from "@/components/ui";
 import {
-  getDiscoverySettings,
+  addDiscoverySource,
   listDiscoveryLeads,
-  saveDiscoverySettings,
+  listDiscoverySources,
+  removeDiscoverySource,
+  toggleDiscoverySource,
   updateDiscoveryLead,
   type DiscoveryLead,
-  type DiscoverySettings,
+  type DiscoverySource,
 } from "@/lib/data-affiliate";
 import { friendlyError } from "@/lib/errors";
 import { formatBRL } from "@/lib/money";
@@ -15,72 +17,97 @@ import { useAsync } from "@/lib/use-async";
 
 export const Route = createFileRoute("/_app/descobertas")({ component: DiscoveriesPage });
 
-const DEFAULT_LISTING_URL = "https://www.pelando.com.br/c/tech-lover";
-
-function DiscoverySettingsCard() {
+function DiscoverySourcesCard() {
   const { user } = Route.useRouteContext();
-  const settings = useAsync<DiscoverySettings | null>(getDiscoverySettings);
-  const [enabled, setEnabled] = useState(false);
-  const [listingUrl, setListingUrl] = useState(DEFAULT_LISTING_URL);
-  const [busy, setBusy] = useState(false);
+  const sources = useAsync<DiscoverySource[]>(listDiscoverySources);
+  const [label, setLabel] = useState("");
+  const [listingUrl, setListingUrl] = useState("");
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (settings.data) {
-      setEnabled(settings.data.enabled);
-      setListingUrl(settings.data.listingUrl);
-    }
-  }, [settings.data]);
-
-  async function toggle(next: boolean) {
-    if (next && !window.confirm("Ligar a descoberta automática? O Comissio vai ler, algumas vezes por dia, a página pública do Pelando abaixo e sugerir candidatos cujo link aponte para o Mercado Livre. Nada é publicado sozinho — você sempre revisa antes.")) {
+  async function add() {
+    if (!label.trim() || !listingUrl.trim()) {
+      setError("Preencha um nome (ex.: Casa) e o link da categoria do Pelando.");
       return;
     }
-    setBusy(true);
+    if (!window.confirm(`Ligar a descoberta automática para "${label}"? O Comissio vai ler, algumas vezes por dia, essa página pública do Pelando e sugerir candidatos cujo link aponte para o Mercado Livre. Nada é publicado sozinho — você sempre revisa antes.`)) {
+      return;
+    }
+    setBusyId("new");
     setError(null);
     try {
-      await saveDiscoverySettings(user.id, { enabled: next, listingUrl });
-      setEnabled(next);
-      settings.reload();
+      await addDiscoverySource(user.id, { label: label.trim(), listingUrl: listingUrl.trim() });
+      setLabel("");
+      setListingUrl("");
+      sources.reload();
     } catch (e) {
       setError(friendlyError(e));
     } finally {
-      setBusy(false);
+      setBusyId(null);
     }
   }
 
-  async function saveUrl() {
-    setBusy(true);
+  async function toggle(s: DiscoverySource) {
+    setBusyId(s.id);
     setError(null);
     try {
-      await saveDiscoverySettings(user.id, { enabled, listingUrl });
-      settings.reload();
+      await toggleDiscoverySource(s.id, !s.enabled);
+      sources.reload();
     } catch (e) {
       setError(friendlyError(e));
     } finally {
-      setBusy(false);
+      setBusyId(null);
     }
   }
 
-  if (settings.loading) return <Loading />;
+  async function remove(s: DiscoverySource) {
+    if (!window.confirm(`Remover "${s.label}" da descoberta automática?`)) return;
+    setBusyId(s.id);
+    setError(null);
+    try {
+      await removeDiscoverySource(s.id);
+      sources.reload();
+    } catch (e) {
+      setError(friendlyError(e));
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  if (sources.loading) return <Loading />;
 
   return (
     <Card>
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <p className="font-medium text-slate-900">Categorias acompanhadas (Pelando)</p>
+      <p className="text-sm text-slate-500">Cada categoria é lida algumas vezes por dia, só páginas públicas. Adicione quantas quiser — tecnologia, casa, moda, brinquedos...</p>
+      {sources.data && sources.data.length > 0 ? (
+        <div className="mt-3 space-y-2">
+          {sources.data.map((s) => (
+            <div key={s.id} className="flex flex-wrap items-center justify-between gap-2 rounded border border-slate-200 p-2">
+              <div className="min-w-0">
+                <p className="font-medium text-slate-800">{s.label}</p>
+                <p className="truncate text-xs text-slate-500">{s.listingUrl}</p>
+              </div>
+              <div className="flex gap-2">
+                <Button variant={s.enabled ? "secondary" : "primary"} disabled={busyId === s.id} onClick={() => toggle(s)}>
+                  {s.enabled ? "Desligar" : "Ligar"}
+                </Button>
+                <Button variant="secondary" disabled={busyId === s.id} onClick={() => remove(s)}>Remover</Button>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : null}
+      <div className="mt-4 flex flex-wrap items-end gap-2 border-t border-slate-200 pt-3">
         <div>
-          <p className="font-medium text-slate-900">Descoberta automática (Pelando)</p>
-          <p className="text-sm text-slate-500">{enabled ? "Ligada" : "Desligada"} — lê só páginas públicas, algumas vezes por dia.</p>
+          <label className="text-sm text-slate-600">Nome</label>
+          <input className={inputClass} placeholder="ex.: Casa" value={label} onChange={(e) => setLabel(e.target.value)} />
         </div>
-        <Button variant={enabled ? "secondary" : "primary"} disabled={busy} onClick={() => toggle(!enabled)}>
-          {enabled ? "Desligar" : "Ligar"}
-        </Button>
-      </div>
-      <div className="mt-3">
-        <label className="text-sm text-slate-600">Página de categoria do Pelando</label>
-        <div className="mt-1 flex gap-2">
-          <input className={inputClass} value={listingUrl} onChange={(e) => setListingUrl(e.target.value)} />
-          <Button variant="secondary" disabled={busy} onClick={saveUrl}>Salvar</Button>
+        <div className="flex-1">
+          <label className="text-sm text-slate-600">Link da categoria no Pelando (pelando.com.br/c/...)</label>
+          <input className={inputClass} placeholder="https://www.pelando.com.br/c/..." value={listingUrl} onChange={(e) => setListingUrl(e.target.value)} />
         </div>
+        <Button disabled={busyId === "new"} onClick={add}>Adicionar</Button>
       </div>
       {error ? <ErrorBox message={error} /> : null}
     </Card>
@@ -108,7 +135,7 @@ function DiscoveriesPage() {
         subtitle="Candidatos achados em fontes públicas (hoje: Pelando). São só indicações — nada aqui vira oferta sozinho. Abra o link do Mercado Livre, confira o preço e capture com o favorito, do jeito de sempre."
       />
       <div className="mb-4">
-        <DiscoverySettingsCard />
+        <DiscoverySourcesCard />
       </div>
       {leads.loading ? <Loading /> : null}
       {leads.error ? <ErrorBox message={leads.error} /> : null}

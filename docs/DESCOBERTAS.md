@@ -16,12 +16,18 @@ o link do Mercado Livre → capturar pelo favorito → avaliação automática �
   `User-agent: *` para páginas públicas (só bloqueia páginas de conta do próprio usuário: `/postar`,
   `/meus-alertas`, `/configuracoes` etc., e bots de SEO nomeados). É a única fonte considerada legítima hoje.
 
+## Categorias (não só tecnologia)
+Você pode cadastrar **quantas categorias do Pelando quiser** (tecnologia, casa, moda, brinquedos...), cada
+uma com seu próprio nome e liga/desliga, na tela Descobertas. Cada categoria é lida e tem seu próprio limite
+de páginas por rodada (uma categoria muito ativa não "come" o limite de outra).
+
 ## Como funciona por dentro
-1. Para cada usuário com a descoberta **ligada**, lê 1 vez a página de categoria configurada
-   (ex.: `https://www.pelando.com.br/c/tech-lover`) e extrai os links de cada oferta (`/d/<slug>-<id>`).
-2. Ignora as que já foram vistas antes (não gasta requisição à toa).
-3. Para até **10 ofertas novas por rodada** (o resto fica para a próxima vez — a função roda poucas vezes ao
-   dia), abre a página de detalhe da oferta, com uma pausa de ~1,5 s entre cada uma.
+1. Para cada categoria **ligada**, lê 1 vez a página configurada (ex.:
+   `https://www.pelando.com.br/c/tech-lover`) e extrai os links de cada oferta (`/d/<slug>-<id>`).
+2. Ignora as que já foram vistas antes (não gasta requisição à toa) — a mesma oferta não é buscada de novo
+   mesmo que apareça em mais de uma categoria.
+3. Para até **10 ofertas novas por categoria por rodada** (o resto fica para a próxima vez — a função roda
+   poucas vezes ao dia), abre a página de detalhe da oferta, com uma pausa de ~1,5 s entre cada uma.
 4. Em cada página de detalhe, procura o link de saída para a loja. O botão "Ir para loja" da Pelando não é um
    link direto — é um redirecionador próprio deles (`https://dpl.pelando.com.br/r/<token>`), cujo token é um
    JWT (JSON assinado em base64). O destino real (com o código MLB, quando a loja é o Mercado Livre) vem
@@ -38,7 +44,7 @@ Telegram), para qualquer administrador do site conseguir identificar e, se quise
 
 ## Instalar
 1. No SQL Editor do Supabase, aplique as migrations `20261223000008_discovery_leads.sql` e
-   `20261223000009_discovery_settings.sql` (nessa ordem).
+   `20261223000009_discovery_sources.sql` (nessa ordem).
 2. Crie o segredo da função (uma senha longa, só para você):
    ```bash
    openssl rand -hex 24
@@ -62,15 +68,16 @@ Telegram), para qualquer administrador do site conseguir identificar e, se quise
      $$
    );
    ```
-5. Na tela **Descobertas**, clique em "Ligar" (confirma o que a função vai fazer) e confira/ajuste a URL da
-   categoria se quiser acompanhar outra página do Pelando.
+5. Na tela **Descobertas**, cadastre cada categoria que quiser acompanhar: um nome (ex.: "Casa") e o link da
+   categoria no Pelando. Para achar o link, navegue até a categoria no site do Pelando e copie da barra de
+   endereço — evite eu (ou você) chutar URLs, pra não ficar testando no site à toa.
 
 ## Teste manual (sem esperar o Cron)
 ```bash
 curl -X POST https://SEU-PROJETO.supabase.co/functions/v1/pelando-discovery \
   -H "x-discovery-secret: A_SENHA_DO_PASSO_2"
 ```
-A resposta traz, por usuário: quantas ofertas achou na listagem, quantas já conhecia, quantas não eram do
+A resposta traz, por categoria: quantas ofertas achou na listagem, quantas já conhecia, quantas não eram do
 Mercado Livre (descartadas) e quantas virou candidato novo — útil para eu ajustar o parser se os números
 vierem estranhos (ex.: 0 candidatos sempre pode indicar que a estrutura real da página mudou).
 
@@ -81,6 +88,9 @@ vierem estranhos (ex.: 0 candidatos sempre pode indicar que a estrutura real da 
   **não foi confirmado** — o código tenta vários nomes de campo comuns e, se não achar, varre todos os
   valores do objeto. Se o primeiro teste real não encontrar nenhum link do Mercado Livre apesar de existirem
   ofertas de lá na página, é esse ponto que precisa de ajuste (me mande o resultado do teste manual acima).
+- Categorias fora de tecnologia (casa, moda, brinquedos...) têm ainda mais chance de ter uma estrutura de
+  página um pouco diferente da que eu confirmei — o primeiro teste real de cada categoria nova vale a pena
+  conferir.
 - A página pode carregar mais ofertas dinamicamente (rolagem infinita); por enquanto só lemos o que vem na
   carga inicial da página — está dentro do esperado para uma leitura de baixa frequência.
 - Preço mostrado é só o que a Pelando informa, nunca tratado como comprovado — o motor de desconto continua
